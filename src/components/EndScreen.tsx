@@ -11,6 +11,8 @@ import type {
   ReflectionAnswers,
   SurveyAnswer,
 } from '../game/types';
+import type { AccountView, GameSaveState } from '../backend/types';
+import { MINI_BUTTON_CLASS, Spinner } from './account/ui';
 
 interface EndScreenProps {
   responsibilityScore: number;
@@ -25,6 +27,9 @@ interface EndScreenProps {
   onChangePostSurvey: (answer: SurveyAnswer) => void;
   onChangeReflections: (next: ReflectionAnswers) => void;
   onPlayAgain: () => void;
+  saveState?: GameSaveState;
+  pendingGuestSave?: boolean;
+  onOpenAccount?: (view: AccountView) => void;
 }
 
 const POST_SURVEY_OPTIONS: Array<{
@@ -49,6 +54,9 @@ export function EndScreen({
   onChangePostSurvey,
   onChangeReflections,
   onPlayAgain,
+  saveState,
+  pendingGuestSave,
+  onOpenAccount,
 }: EndScreenProps) {
   const [copied, setCopied] = useState(false);
   const grade = computeGrade(responsibilityScore);
@@ -302,7 +310,68 @@ export function EndScreen({
           </div>
         </section>
 
-        <div className="mt-7 pt-5 border-t-2 border-[#1E2420] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="mt-7 pt-5 border-t-2 border-[#1E2420] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-3">
+          {saveState && saveState !== 'disabled' && (
+            <div
+              aria-live="polite"
+              className="w-full flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold"
+            >
+              {saveState === 'saved' && (
+                <>
+                  <span className="text-[#2F5D3A]">✓ Hasil tersimpan</span>
+                  {onOpenAccount && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAccount('history')}
+                      className={MINI_BUTTON_CLASS}
+                    >
+                      Lihat Riwayat
+                    </button>
+                  )}
+                </>
+              )}
+
+              {saveState === 'saving' && (
+                <Spinner label="Menyimpan hasil…" compact />
+              )}
+
+              {saveState === 'guest' && (
+                <>
+                  <span className="text-[#525B54]">Main sebagai tamu</span>
+                  {onOpenAccount && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAccount('auth')}
+                      className={MINI_BUTTON_CLASS}
+                    >
+                      Masuk untuk menyimpan hasil
+                    </button>
+                  )}
+                  {pendingGuestSave && (
+                    <span className="text-[#B4552D]">
+                      Hasil sebelumnya menunggu untuk disimpan setelah masuk.
+                    </span>
+                  )}
+                </>
+              )}
+
+              {saveState === 'error' && (
+                <>
+                  <span className="text-[#B4552D]">Gagal menyimpan hasil.</span>
+                  {onOpenAccount && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAccount('history')}
+                      className={MINI_BUTTON_CLASS}
+                    >
+                      Buka Riwayat
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={handleCopyReport}

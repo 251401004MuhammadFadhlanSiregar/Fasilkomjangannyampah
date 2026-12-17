@@ -8,6 +8,14 @@ import { HudOverlay } from './components/HudOverlay';
 import { MobileControls } from './components/MobileControls';
 import { NotebookFeedback, PauseModal } from './components/NotebookFeedback';
 import { StartScreen } from './components/StartScreen';
+import { AccountOverlay } from './components/account/AccountOverlay';
+import { isBackendEnabled, useAuth } from './backend';
+import { gameSync, useGameSyncState } from './backend';
+import type {
+  AccountView,
+  CompletionStats,
+  GameSaveState,
+} from './backend/types';
 import { CampusEngine } from './game/CampusEngine';
 import { soundEngine } from './game/audio';
 import { shouldOpenDevMapFromLocation } from './game/devMapGate';
@@ -143,6 +151,14 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<CampusEngine | null>(null);
 
+  // Backend / akun (all hooks are unconditional; the backend modules no-op
+  // internally when the Supabase environment is not configured).
+  const { enabled: authEnabled, user: authUser, profile } = useAuth();
+  const backendEnabled = isBackendEnabled && authEnabled;
+  const saveSync = useGameSyncState();
+  const [accountView, setAccountView] = useState<AccountView | null>(null);
+  const [publicProfileId, setPublicProfileId] = useState<string | null>(null);
+
   const [devMapMode, setDevMapMode] = useState<DevViewMode | null>(() =>
     shouldOpenDevMapFromUrl() ? 'map2d' : null,
   );
@@ -196,6 +212,7 @@ export default function App() {
   const completedSpotIdsRef = useRef<Set<string>>(new Set());
   const pinnedSpotTimerRef = useRef<number | null>(null);
   const payoffTimerRef = useRef<number | null>(null);
+  const completionSentRef = useRef(false);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
@@ -955,6 +972,23 @@ export default function App() {
     return () => window.clearInterval(timerId);
   }, [phase, chapterId, mission2Timer, showToast]);
 
+  // Kirim hasil sekali ke backend saat cerita selesai (phase === 'ended').
+  useEffect(() => {
+    if (phase !== 'ended' || completionSentRef.current) return;
+    completionSentRef.current = true;
+    const stats: CompletionStats = {
+      action_points: actionPointsEarned,
+      disposed_trash: trashItems.filter((t) => t.status === 'disposed').length,
+      completed_wipes: wipeTasks.filter((w) => w.done).length,
+      completed_tidies: tidyTasks.filter((t) => t.done).length,
+      completed_returns: returnItems.filter((r) => r.status === 'returned')
+        .length,
+      completed_spots: completedSpotsTotal,
+    };
+    void gameSync.onGameFinished(stats);
+    // State is final at 'ended'; the ref guard prevents a second submission.
+  }, [phase]);
+
   const resetProgressState = useCallback(() => {
     if (payoffTimerRef.current) {
       window.clearTimeout(payoffTimerRef.current);
@@ -994,6 +1028,7 @@ export default function App() {
 
     completedSpotIdsRef.current = new Set();
     transitCompletedRef.current = new Set();
+    completionSentRef.current = false;
     prologueCompletedRef.current = false;
     pakDarmanMetRef.current = false;
     ch1PayoffStartedRef.current = false;
@@ -1005,11 +1040,13 @@ export default function App() {
   const resetAndStartStory = useCallback(() => {
     soundEngine.unlock();
     resetProgressState();
+    gameSync.onGameStart(preSurvey);
     enterChapterCard('prologue');
-  }, [resetProgressState, enterChapterCard]);
+  }, [resetProgressState, enterChapterCard, preSurvey]);
 
   const handleReturnTitle = useCallback(() => {
     resetProgressState();
+    gameSync.onReturnToTitle();
     setPreSurvey(null);
     setChapterId('prologue');
     setTimeOfDay('morning');
@@ -1077,6 +1114,7 @@ export default function App() {
         ...prev.filter((c) => c.chapterIndex !== cIdx),
         record,
       ]);
+      gameSync.onChoiceSelected(cIdx, opt.id, opt.scoreDelta);
 
       if (opt.cleanlinessPenalty) {
         setCleanlinessPenalty((prev) => prev + opt.cleanlinessPenalty!);
@@ -1235,6 +1273,16 @@ export default function App() {
 
   const isDevOpen = devMapMode !== null;
 
+  const saveState: GameSaveState = backendEnabled
+    ? saveSync.status === 'completed'
+      ? 'saved'
+      : saveSync.status === 'guest' || !authUser
+        ? 'guest'
+        : saveSync.status === 'error'
+          ? 'error'
+          : 'saving'
+    : 'disabled';
+
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#E5DEC9] text-[#1E2420]">
       <div
@@ -1248,6 +1296,15 @@ export default function App() {
           preSurvey={preSurvey}
           onChangePreSurvey={setPreSurvey}
           onStart={resetAndStartStory}
+          backendEnabled={backendEnabled}
+          accountLabel={
+            authUser ? profile?.display_name ?? 'Profil' : 'Masuk'
+          }
+          isSignedIn={Boolean(authUser)}
+          onOpenAccount={(v) => {
+            setPublicProfileId(null);
+            setAccountView(v);
+          }}
         />
       )}
 
@@ -1358,9 +1415,33 @@ export default function App() {
           preSurvey={preSurvey}
           postSurvey={postSurvey}
           reflections={reflections}
-          onChangePostSurvey={setPostSurvey}
-          onChangeReflections={setReflections}
+          onChangePostSurvey={(a) => {
+            setPostSurvey(a);
+            gameSync.onSurveyChanged('post', a);
+          }}
+          onChangeReflections={(r) => {
+            setReflections(r);
+            gameSync.onReflectionsChanged(r);
+          }}
           onPlayAgain={handleReturnTitle}
+          saveState={saveState}
+          pendingGuestSave={saveSync.pendingGuestSave}
+          onOpenAccount={(v) => {
+            setPublicProfileId(null);
+            setAccountView(v);
+          }}
+        />
+      )}
+
+      {backendEnabled && accountView !== null && (
+        <AccountOverlay
+          view={accountView}
+          publicUserId={publicProfileId}
+          onClose={() => {
+            setAccountView(null);
+            setPublicProfileId(null);
+          }}
+          onOpenPublicProfile={(id) => setPublicProfileId(id)}
         />
       )}
 

@@ -1,9 +1,15 @@
 import type { SurveyAnswer } from '../game/types';
+import type { AccountView } from '../backend/types';
 
 interface StartScreenProps {
   preSurvey: SurveyAnswer;
   onChangePreSurvey: (answer: SurveyAnswer) => void;
   onStart: () => void;
+  /** Backend wiring is optional so the screen still works standalone. */
+  backendEnabled?: boolean;
+  accountLabel?: string;
+  isSignedIn?: boolean;
+  onOpenAccount?: (view: AccountView) => void;
 }
 
 const SURVEY_OPTIONS: Array<{ value: Exclude<SurveyAnswer, null>; label: string }> = [
@@ -16,6 +22,10 @@ export function StartScreen({
   preSurvey,
   onChangePreSurvey,
   onStart,
+  backendEnabled,
+  accountLabel,
+  isSignedIn,
+  onOpenAccount,
 }: StartScreenProps) {
   return (
     <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden flex px-3 sm:px-6 pt-14 pb-5 sm:py-6 pointer-events-auto">
@@ -70,6 +80,34 @@ export function StartScreen({
             })}
           </div>
         </div>
+
+        {backendEnabled && onOpenAccount && (
+          <div className="mt-4 pt-3.5 border-t-2 border-dashed border-[#C8BC9D]">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenAccount(isSignedIn ? 'profile' : 'auth')}
+                className="min-h-8 px-2.5 py-1 text-[11px] sm:text-xs font-bold bg-[#FFFDF5] text-[#1E2420] border-2 border-[#1E2420] rounded-[3px] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] transition-transform cursor-pointer"
+              >
+                {isSignedIn ? accountLabel ?? 'Profil' : 'Masuk'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAccount('history')}
+                className="min-h-8 px-2.5 py-1 text-[11px] sm:text-xs font-bold bg-[#FFFDF5] text-[#1E2420] border-2 border-[#1E2420] rounded-[3px] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] transition-transform cursor-pointer"
+              >
+                Riwayat
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAccount('leaderboard')}
+                className="min-h-8 px-2.5 py-1 text-[11px] sm:text-xs font-bold bg-[#FFFDF5] text-[#1E2420] border-2 border-[#1E2420] rounded-[3px] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] transition-transform cursor-pointer"
+              >
+                Peringkat
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <span className="font-hand text-xl sm:text-2xl text-[#B4552D] -rotate-2 sm:-rotate-3 leading-none text-center sm:text-left">
