@@ -138,35 +138,35 @@ export function ChapterCard({ spec, onContinue }: ChapterCardProps) {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#F7F3E9] flex items-center justify-center p-6 page-fade select-none"
+      className="fixed inset-0 z-40 bg-[#F7F3E9] overflow-y-auto flex px-4 pt-14 pb-6 sm:p-6 page-fade select-none"
       onClick={onContinue}
       role="dialog"
       aria-label={`${spec.chapterLabel}: ${spec.title}`}
     >
-      <div className="relative w-full max-w-lg text-center py-10 px-6 border-2 border-[#1E2420] bg-[#FFFDF5] hard-shadow">
+      <div className="relative m-auto w-full max-w-lg text-center py-6 sm:py-10 px-4 sm:px-6 border-2 border-[#1E2420] bg-[#FFFDF5] hard-shadow">
         {/* Masking tape strips at top corners */}
         <div
-          className="tape-strip absolute -top-3 left-6 w-16 h-6 -rotate-6 pointer-events-none"
+          className="tape-strip absolute -top-3 left-5 sm:left-6 w-14 sm:w-16 h-5 sm:h-6 -rotate-6 pointer-events-none"
           aria-hidden="true"
         />
         <div
-          className="tape-strip absolute -top-3 right-6 w-16 h-6 rotate-6 pointer-events-none"
+          className="tape-strip absolute -top-3 right-5 sm:right-6 w-14 sm:w-16 h-5 sm:h-6 rotate-6 pointer-events-none"
           aria-hidden="true"
         />
 
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#525B54]">
+        <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#525B54]">
           {spec.chapterLabel} &middot; {spec.timeLabel}
         </p>
 
-        <h1 className="font-hand text-4xl sm:text-5xl font-bold text-[#1E2420] mt-2 leading-tight">
+        <h1 className="font-hand text-3xl sm:text-5xl font-bold text-[#1E2420] mt-1.5 sm:mt-2 leading-tight">
           {spec.title}
         </h1>
 
-        <div className="my-6">
+        <div className="my-3.5 sm:my-6 scale-90 sm:scale-100">
           <LocationDoodle kind={spec.doodle} />
         </div>
 
-        <p className="font-hand text-2xl text-[#B4552D] -rotate-2 inline-block mb-7">
+        <p className="font-hand text-xl sm:text-2xl text-[#B4552D] -rotate-2 inline-block mb-4 sm:mb-7">
           {spec.marginNote}
         </p>
 
@@ -178,14 +178,17 @@ export function ChapterCard({ spec, onContinue }: ChapterCardProps) {
               (e.currentTarget as HTMLButtonElement).blur();
               onContinue();
             }}
-            className="min-h-12 px-7 py-2.5 bg-[#2F5D3A] text-[#FFFDF5] font-bold text-sm tracking-wide border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm hover:bg-[#23472C] active:translate-x-[2px] active:translate-y-[2px] transition-transform cursor-pointer"
+            className="w-full sm:w-auto min-h-11 sm:min-h-12 px-7 py-2.5 bg-[#2F5D3A] text-[#FFFDF5] font-bold text-sm tracking-wide border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm hover:bg-[#23472C] active:translate-x-[2px] active:translate-y-[2px] transition-transform cursor-pointer"
           >
             Buka Halaman
           </button>
         </div>
 
-        <p className="mt-4 text-xs text-[#525B54]">
-          Klik di mana saja atau tekan Spasi untuk lanjut
+        <p className="mt-3 sm:mt-4 text-[11px] sm:text-xs text-[#525B54]">
+          <span className="sm:hidden">Ketuk di mana saja untuk lanjut</span>
+          <span className="hidden sm:inline">
+            Klik di mana saja atau tekan Spasi untuk lanjut
+          </span>
         </p>
       </div>
     </div>
@@ -210,35 +213,35 @@ export function TitleRevealCard({ onShowResults }: TitleRevealCardProps) {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#F7F3E9] flex items-center justify-center p-6 page-fade"
+      className="fixed inset-0 z-40 bg-[#F7F3E9] overflow-y-auto flex px-4 pt-14 pb-6 sm:p-6 page-fade"
       role="dialog"
       aria-label="Penutup Cerita: Tinggalkan yang Baik"
     >
-      <div className="relative w-full max-w-xl bg-[#FFFDF5] border-2 border-[#1E2420] p-8 sm:p-12 text-center hard-shadow">
+      <div className="relative m-auto w-full max-w-xl bg-[#FFFDF5] border-2 border-[#1E2420] p-6 sm:p-12 text-center hard-shadow">
         <div
-          className="tape-strip absolute -top-3 left-8 w-20 h-6 -rotate-3 pointer-events-none"
+          className="tape-strip absolute -top-3 left-6 sm:left-8 w-16 sm:w-20 h-5 sm:h-6 -rotate-3 pointer-events-none"
           aria-hidden="true"
         />
         <div
-          className="tape-strip absolute -top-3 right-8 w-20 h-6 rotate-3 pointer-events-none"
+          className="tape-strip absolute -top-3 right-6 sm:right-8 w-16 sm:w-20 h-5 sm:h-6 rotate-3 pointer-events-none"
           aria-hidden="true"
         />
 
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#525B54] mb-4">
+        <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#525B54] mb-3 sm:mb-4">
           Satu Hari di Kampus Raka &middot; Selesai
         </p>
 
-        <h1 className="font-hand text-5xl sm:text-6xl font-bold text-[#1E2420] leading-none">
+        <h1 className="font-hand text-4xl sm:text-6xl font-bold text-[#1E2420] leading-none">
           TINGGALKAN YANG BAIK
         </h1>
 
-        <p className="font-hand text-3xl sm:text-4xl font-bold text-[#B4552D] mt-2 -rotate-1">
+        <p className="font-hand text-2xl sm:text-4xl font-bold text-[#B4552D] mt-2 -rotate-1">
           Bukan Sampah.
         </p>
 
-        <div className="w-24 h-[2px] bg-[#1E2420] mx-auto my-6" />
+        <div className="w-20 sm:w-24 h-[2px] bg-[#1E2420] mx-auto my-4 sm:my-6" />
 
-        <p className="text-sm text-[#525B54] max-w-md mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#525B54] max-w-md mx-auto leading-relaxed">
           Satu meja bersih, satu bangku rapi, satu ruang kelas yang bikin orang
           berikutnya merasa dihargai.
         </p>
@@ -249,7 +252,7 @@ export function TitleRevealCard({ onShowResults }: TitleRevealCardProps) {
             (e.currentTarget as HTMLButtonElement).blur();
             onShowResults();
           }}
-          className="mt-8 min-h-12 px-8 py-3 bg-[#2F5D3A] text-[#FFFDF5] font-bold text-sm tracking-wide border-2 border-[#1E2420] rounded-[4px] hard-shadow hover:bg-[#23472C] active:translate-x-[2px] active:translate-y-[2px] transition-transform cursor-pointer"
+          className="mt-5 sm:mt-8 w-full sm:w-auto min-h-11 sm:min-h-12 px-8 py-2.5 sm:py-3 bg-[#2F5D3A] text-[#FFFDF5] font-bold text-sm tracking-wide border-2 border-[#1E2420] rounded-[4px] hard-shadow hover:bg-[#23472C] active:translate-x-[2px] active:translate-y-[2px] transition-transform cursor-pointer"
         >
           Lihat Lembar Hasil
         </button>

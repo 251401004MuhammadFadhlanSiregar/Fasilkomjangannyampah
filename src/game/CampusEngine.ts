@@ -371,6 +371,7 @@ export class CampusEngine {
   private freeCamPitch = -0.48;
   private freeCamSpeed = 72;
   private isPointerDragging = false;
+  private cameraPointerId: number | null = null;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private cameraRaycaster = new THREE.Raycaster();
@@ -663,6 +664,7 @@ export class CampusEngine {
     this.renderer.domElement.addEventListener('wheel', this.handleWheel, { passive: false });
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
 
     this.lastTime = performance.now();
@@ -1570,11 +1572,16 @@ export class CampusEngine {
         return;
       }
 
+      // Only large, solid non-prop barriers (e.g. tall hedges/brick walls) enter cameraWalls;
+      // smaller props/tables/vehicles/pavilion pillars are handled cleanly by analytic volumes + thin-prop lens guard.
       tempBox.setFromObject(obj);
       if (tempBox.isEmpty()) return;
       tempBox.getSize(tempSize);
-      if (tempBox.max.y > 0.34 && (tempSize.y > 0.25 || tempBox.min.y > 0.3)) {
+      const meshFootprint = Math.max(tempSize.x, tempSize.z);
+      if (tempBox.max.y >= 1.2 && tempSize.y >= 0.85 && meshFootprint >= 2.2) {
         this.cameraWalls.push(obj);
+      } else if (tempBox.max.y > 0.34 && (tempSize.y > 0.25 || tempBox.min.y > 0.3)) {
+        this.cameraThinWalls.push(obj);
       }
     });
   }
@@ -2091,6 +2098,7 @@ export class CampusEngine {
     if (open) {
       this.keys.clear();
       this.isPointerDragging = false;
+      this.cameraPointerId = null;
       this.mobileActionHeld = false;
     }
   }
@@ -2100,6 +2108,7 @@ export class CampusEngine {
     this.devCamMode = mode;
     this.keys.clear();
     this.isPointerDragging = false;
+    this.cameraPointerId = null;
 
     if (mode === 'off') {
       this.camera.far = 880;
@@ -3069,10 +3078,11 @@ export class CampusEngine {
       activeCameraVolumes,
       WORLD_BOUND,
       CAMERA_SPHERE_RADIUS,
+      this.camArmYawOffset,
     );
     _vec3A.set(analyticTarget.x, analyticTarget.y, analyticTarget.z);
 
-    // 2. Bidirectional 5-whisker Three.js mesh raycast against SOLID structural meshes ONLY
+    // 2. Bidirectional tight 5-whisker Three.js mesh raycast against SOLID building walls ONLY
     let refinedTargetDist = analyticTarget.distance;
     let refinedClamped = analyticTarget.clamped;
     _vec3C.subVectors(_vec3A, _vec3B);
@@ -3090,10 +3100,10 @@ export class CampusEngine {
       let closestDistFromPlayer = targetDist;
       const whiskerOffsets: Array<[number, number]> = [
         [0, 0],
-        [0.36, 0],
-        [-0.36, 0],
-        [0, 0.26],
-        [0, -0.22],
+        [0.22, 0],
+        [-0.22, 0],
+        [0, 0.18],
+        [0, -0.14],
       ];
 
       for (const [ox, oy] of whiskerOffsets) {
@@ -3123,9 +3133,9 @@ export class CampusEngine {
       }
 
       if (closestDistFromPlayer < targetDist) {
-        const safeDist = Math.max(
-          CAMERA_HARD_MIN_DISTANCE,
-          closestDistFromPlayer - CAMERA_SPHERE_RADIUS,
+        const safeDist = Math.min(
+          Math.max(0.55, closestDistFromPlayer - 0.18),
+          Math.max(0.65, closestDistFromPlayer - CAMERA_SPHERE_RADIUS),
         );
         if (safeDist < refinedTargetDist) {
           refinedTargetDist = safeDist;
@@ -3218,7 +3228,7 @@ export class CampusEngine {
           else _vec3D.set(1, 0, 0);
 
           let minHit = curDist;
-          for (const lat of [0, 0.28, -0.28]) {
+          for (const lat of [0, 0.16, -0.16]) {
             _vec3F.copy(_vec3B).addScaledVector(_vec3D, lat);
             this.cameraRaycaster.set(_vec3F, _vec3C);
             this.cameraRaycaster.near = 0.14;
@@ -3229,9 +3239,9 @@ export class CampusEngine {
             }
           }
           if (minHit < curDist) {
-            const clampedDist = Math.max(
-              CAMERA_HARD_MIN_DISTANCE,
-              minHit - CAMERA_SPHERE_RADIUS,
+            const clampedDist = Math.min(
+              Math.max(0.55, minHit - 0.18),
+              Math.max(0.65, minHit - CAMERA_SPHERE_RADIUS),
             );
             this.camCurrentPos.copy(_vec3B).addScaledVector(_vec3C, clampedDist);
             const finalDepen = depenetrateCameraPoint(
@@ -4240,6 +4250,7 @@ export class CampusEngine {
     this.keys.clear();
     this.mobileActionHeld = false;
     this.isPointerDragging = false;
+    this.cameraPointerId = null;
   };
 
   private handleVisibilityChange = (): void => {
@@ -4247,13 +4258,16 @@ export class CampusEngine {
       this.keys.clear();
       this.mobileActionHeld = false;
       this.isPointerDragging = false;
+      this.cameraPointerId = null;
     }
   };
 
   private handlePointerDown = (e: PointerEvent): void => {
     if (this.devMapOverlayOpen) return;
+    if (this.cameraPointerId !== null && this.cameraPointerId !== e.pointerId) return;
     if (this.devCamMode !== 'off') {
       this.isPointerDragging = true;
+      this.cameraPointerId = e.pointerId;
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
       return;
@@ -4263,14 +4277,16 @@ export class CampusEngine {
       return;
     }
     this.isPointerDragging = true;
+    this.cameraPointerId = e.pointerId;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
     if (!this.isPointerDragging || this.devMapOverlayOpen) return;
-    const dx = e.clientX - this.lastPointerX;
-    const dy = e.clientY - this.lastPointerY;
+    if (this.cameraPointerId !== null && e.pointerId !== this.cameraPointerId) return;
+    const dx = THREE.MathUtils.clamp(e.clientX - this.lastPointerX, -80, 80);
+    const dy = THREE.MathUtils.clamp(e.clientY - this.lastPointerY, -80, 80);
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
 
@@ -4289,8 +4305,10 @@ export class CampusEngine {
     this.rotateCameraBy(dx * mult, dy * mult);
   };
 
-  private handlePointerUp = (): void => {
+  private handlePointerUp = (e: PointerEvent): void => {
+    if (this.cameraPointerId !== null && e.pointerId !== this.cameraPointerId) return;
     this.isPointerDragging = false;
+    this.cameraPointerId = null;
   };
 
   private handleWheel = (e: WheelEvent): void => {
@@ -4335,6 +4353,7 @@ export class CampusEngine {
     this.renderer.domElement.removeEventListener('wheel', this.handleWheel);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
 
     this.scene.traverse((obj) => {

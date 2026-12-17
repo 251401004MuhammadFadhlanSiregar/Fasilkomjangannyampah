@@ -18,39 +18,39 @@ export function StartScreen({
   onStart,
 }: StartScreenProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
-      <main className="relative pointer-events-auto w-full max-w-md bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-6 sm:px-8 pt-8 pb-7 hard-shadow -rotate-1">
+    <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden flex px-3 sm:px-6 pt-14 pb-5 sm:py-6 pointer-events-auto">
+      <main className="relative m-auto w-full max-w-md bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-4 sm:px-8 pt-6 sm:pt-8 pb-5 sm:pb-7 hard-shadow sm:-rotate-1">
         <div
-          className="tape-strip absolute -top-3.5 left-5 w-16 h-6 -rotate-12 pointer-events-none"
+          className="tape-strip absolute -top-3 left-5 w-14 sm:w-16 h-5 sm:h-6 -rotate-12 pointer-events-none"
           aria-hidden="true"
         />
         <div
-          className="tape-strip absolute -top-3.5 right-5 w-16 h-6 rotate-12 pointer-events-none"
+          className="tape-strip absolute -top-3 right-5 w-14 sm:w-16 h-5 sm:h-6 rotate-12 pointer-events-none"
           aria-hidden="true"
         />
 
-        <div className="inline-block border-2 border-[#B4552D] text-[#B4552D] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.14em] -rotate-3 mb-3">
+        <div className="inline-block border-2 border-[#B4552D] text-[#B4552D] px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.14em] -rotate-2 sm:-rotate-3 mb-2.5 sm:mb-3">
           Social Project &bull; Etika Profesi
         </div>
 
-        <h1 className="font-hand text-5xl sm:text-6xl font-bold text-[#1E2420] leading-[0.95] tracking-tight">
+        <h1 className="font-hand text-4xl sm:text-6xl font-bold text-[#1E2420] leading-[0.95] tracking-tight">
           Tinggalkan yang Baik
         </h1>
 
-        <p className="mt-2 text-sm sm:text-base font-bold text-[#2F5D3A]">
+        <p className="mt-1.5 sm:mt-2 text-sm sm:text-base font-bold text-[#2F5D3A]">
           Satu Hari di Kampus Raka
         </p>
 
-        <p className="mt-2 text-xs sm:text-sm text-[#525B54] leading-relaxed">
+        <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-[#525B54] leading-relaxed">
           Satu hari Senin biasa di kampus — dari Kantin Ten Meja 4, Taman
           Pendopo siang, sampai Ruang Kelas Gedung D yang kosong sore hari.
         </p>
 
-        <div className="mt-5 pt-4 border-t-2 border-dashed border-[#C8BC9D]">
+        <div className="mt-4 sm:mt-5 pt-3.5 sm:pt-4 border-t-2 border-dashed border-[#C8BC9D]">
           <p className="text-xs font-bold text-[#1E2420] mb-2">
             Survei singkat (opsional): Biasa merapikan meja sebelum pergi?
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {SURVEY_OPTIONS.map((opt) => {
               const selected = preSurvey === opt.value;
               return (
@@ -58,7 +58,7 @@ export function StartScreen({
                   key={opt.value}
                   type="button"
                   onClick={() => onChangePreSurvey(selected ? null : opt.value)}
-                  className={`min-h-11 px-2 py-1.5 text-xs font-semibold border-2 border-[#1E2420] rounded-[3px] transition-colors cursor-pointer ${
+                  className={`min-h-10 sm:min-h-11 px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs leading-tight font-semibold border-2 border-[#1E2420] rounded-[3px] transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[#2F5D3A] text-[#FFFDF5]'
                       : 'bg-[#FFFDF5] text-[#1E2420] hover:bg-[#EAE3D2]'
@@ -71,8 +71,8 @@ export function StartScreen({
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <span className="font-hand text-xl sm:text-2xl text-[#B4552D] -rotate-3 leading-none">
+        <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <span className="font-hand text-xl sm:text-2xl text-[#B4552D] -rotate-2 sm:-rotate-3 leading-none text-center sm:text-left">
             jangan lupa buang ya &rarr;
           </span>
 
@@ -83,7 +83,7 @@ export function StartScreen({
               (e.currentTarget as HTMLButtonElement).blur();
               onStart();
             }}
-            className="min-h-12 px-7 py-3 bg-[#2F5D3A] text-[#FFFDF5] font-bold text-sm sm:text-base tracking-wide border-2 border-[#1E2420] rounded-[4px] hard-shadow hover:bg-[#23472C] hover:shadow-[4px_4px_0_#B4552D] active:translate-x-[2px] active:translate-y-[2px] transition-all cursor-pointer shrink-0"
+            className="w-full sm:w-auto min-h-11 sm:min-h-12 px-7 py-2.5 sm:py-3 bg-[#2F5D3A] text-[#FFFDF5] font-bold text-sm sm:text-base tracking-wide border-2 border-[#1E2420] rounded-[4px] hard-shadow hover:bg-[#23472C] hover:shadow-[4px_4px_0_#B4552D] active:translate-x-[2px] active:translate-y-[2px] transition-all cursor-pointer shrink-0"
           >
             Mulai Cerita
           </button>

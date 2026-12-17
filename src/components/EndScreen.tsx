@@ -80,74 +80,74 @@ export function EndScreen({
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#E8E1D1] overflow-y-auto px-3 sm:px-6 py-6 sm:py-10">
-      <article className="relative mx-auto w-full max-w-3xl bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] hard-shadow px-5 sm:px-9 py-7 sm:py-9">
+    <div className="fixed inset-0 z-40 bg-[#E8E1D1] overflow-y-auto px-2.5 sm:px-6 pt-4 sm:py-10 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <article className="relative mx-auto w-full max-w-3xl bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] hard-shadow px-4 sm:px-9 py-5 sm:py-9">
         <div
-          className="tape-strip absolute -top-3 left-8 w-20 h-6 -rotate-2 pointer-events-none"
+          className="tape-strip absolute -top-3 left-6 sm:left-8 w-16 sm:w-20 h-5 sm:h-6 -rotate-2 pointer-events-none"
           aria-hidden="true"
         />
         <div
-          className="tape-strip absolute -top-3 right-8 w-20 h-6 rotate-2 pointer-events-none"
+          className="tape-strip absolute -top-3 right-6 sm:right-8 w-16 sm:w-20 h-5 sm:h-6 rotate-2 pointer-events-none"
           aria-hidden="true"
         />
 
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 pb-6 border-b-2 border-[#1E2420]">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 sm:gap-5 pb-5 sm:pb-6 border-b-2 border-[#1E2420]">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#525B54]">
+            <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#525B54]">
               Lembar Hasil &middot; Social Project Etika Profesi
             </p>
-            <h1 className="font-hand text-4xl sm:text-5xl font-bold text-[#1E2420] mt-1 leading-none">
+            <h1 className="font-hand text-3xl sm:text-5xl font-bold text-[#1E2420] mt-1 leading-none">
               Satu Hari di Kampus Raka
             </h1>
-            <p className="mt-2.5 text-sm text-[#1E2420] max-w-md leading-relaxed">
+            <p className="mt-2 text-xs sm:text-sm text-[#1E2420] max-w-md leading-relaxed">
               {grade.description}
             </p>
           </div>
 
-          <div className="self-start sm:self-center shrink-0 stamp-landing border-[3px] border-[#B4552D] px-4 py-2.5 text-center text-[#B4552D] bg-[#F7F3E9]">
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.22em]">
+          <div className="self-start sm:self-center shrink-0 stamp-landing border-[3px] border-[#B4552D] px-3 sm:px-4 py-1.5 sm:py-2.5 text-center text-[#B4552D] bg-[#F7F3E9]">
+            <div className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.22em]">
               Peringkat
             </div>
-            <div className="font-hand text-6xl font-bold leading-none -my-1">
+            <div className="font-hand text-5xl sm:text-6xl font-bold leading-none -my-1">
               {grade.grade}
             </div>
-            <div className="text-xs font-extrabold uppercase tracking-wide mt-1">
+            <div className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mt-1">
               {grade.title}
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 py-5 border-b-2 border-dashed border-[#C8BC9D]">
-          <div className="bg-[#FFFDF5] border-2 border-[#1E2420] p-3">
-            <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B54]">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 py-4 sm:py-5 border-b-2 border-dashed border-[#C8BC9D]">
+          <div className="bg-[#FFFDF5] border-2 border-[#1E2420] p-2 sm:p-3">
+            <div className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B54] leading-tight">
               Tanggung Jawab
             </div>
-            <div className="font-hand text-4xl font-bold text-[#2F5D3A] tabular-nums leading-none mt-1">
+            <div className="font-hand text-2xl sm:text-4xl font-bold text-[#2F5D3A] tabular-nums leading-none mt-1">
               {responsibilityScore}
-              <span className="text-sm font-sans font-semibold text-[#525B54]">
+              <span className="text-[11px] sm:text-sm font-sans font-semibold text-[#525B54]">
                 /100
               </span>
             </div>
           </div>
 
-          <div className="bg-[#FFFDF5] border-2 border-[#1E2420] p-3">
-            <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B54]">
-              Kebersihan Kampus
+          <div className="bg-[#FFFDF5] border-2 border-[#1E2420] p-2 sm:p-3">
+            <div className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B54] leading-tight">
+              Kebersihan
             </div>
-            <div className="font-hand text-4xl font-bold text-[#1E2420] tabular-nums leading-none mt-1">
+            <div className="font-hand text-2xl sm:text-4xl font-bold text-[#1E2420] tabular-nums leading-none mt-1">
               {cleanlinessScore}%
             </div>
           </div>
 
-          <div className="bg-[#FFFDF5] border-2 border-[#1E2420] p-3">
-            <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B54]">
+          <div className="bg-[#FFFDF5] border-2 border-[#1E2420] p-2 sm:p-3">
+            <div className="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-[#525B54] leading-tight">
               Spot Tuntas
             </div>
-            <div className="font-hand text-4xl font-bold text-[#1E2420] tabular-nums leading-none mt-1">
+            <div className="font-hand text-2xl sm:text-4xl font-bold text-[#1E2420] tabular-nums leading-none mt-1">
               {completedSpots}/{totalSpots}
             </div>
-            <div className="text-[11px] text-[#525B54] tabular-nums">
-              {streakBonuses}x Beres Sekaligus
+            <div className="text-[9px] sm:text-[11px] text-[#525B54] tabular-nums leading-tight mt-0.5">
+              {streakBonuses}x Sekaligus
             </div>
           </div>
         </div>

@@ -1282,6 +1282,7 @@ export function createCanteenTable(
   );
   canopy.position.y = 2.56;
   canopy.castShadow = castShadow;
+  canopy.userData.isCameraRoof = true;
   group.add(canopy);
 
   if (tableLabel) {

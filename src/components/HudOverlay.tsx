@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { MAX_CARRY, formatTimer } from '../game/rules';
 import type {
   ChapterId,
@@ -76,6 +77,14 @@ const CHAPTER_SHORT_LABEL: Record<ChapterId, string> = {
   epilogue: 'Epilog · Senja',
 };
 
+const CHAPTER_COMPACT_LABEL: Record<ChapterId, string> = {
+  prologue: 'Prolog',
+  chapter1: 'Bab 1 · Kantin',
+  chapter2: 'Bab 2 · Pendopo',
+  chapter3: 'Bab 3 · Kelas D',
+  epilogue: 'Epilog',
+};
+
 export function HudOverlay({
   phase,
   chapterId,
@@ -95,8 +104,19 @@ export function HudOverlay({
   transitTarget = null,
   onThrowGeneralBin,
 }: HudOverlayProps) {
+  const [mobileMapOpen, setMobileMapOpen] = useState(false);
+
+  useEffect(() => {
+    if (phase !== 'playing') {
+      setMobileMapOpen(false);
+    }
+  }, [phase]);
+
   const isStory = phase === 'story';
   const isPrologue = chapterId === 'prologue';
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+  const isCompactViewport = vw < 1024;
   const showGeneralBinPrompt =
     phase === 'playing' &&
     !isPrologue &&
@@ -138,15 +158,7 @@ export function HudOverlay({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - (hud.holdProgress?.progress ?? 0));
 
-  const minimapPanel = (
-    <div
-      className="bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] p-1.5 sm:p-2 hard-shadow-sm w-[152px] sm:w-[192px]"
-      data-testid="campus-minimap"
-    >
-      <div className="flex items-center justify-between gap-1.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#525B54] mb-1">
-        <span className="shrink-0">Denah</span>
-        <span className="text-[#2F5D3A] truncate">{hud.currentZoneLabel}</span>
-      </div>
+  const minimapSvg = (
       <svg
         width={mapSize}
         height={mapSize}
@@ -650,6 +662,18 @@ export function HudOverlay({
           strokeWidth="1.6"
         />
       </svg>
+  );
+
+  const desktopMinimapPanel = (
+    <div
+      className="bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] p-2 hard-shadow-sm w-[192px]"
+      data-testid="campus-minimap"
+    >
+      <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525B54] mb-1">
+        <span className="shrink-0">Denah</span>
+        <span className="text-[#2F5D3A] truncate">{hud.currentZoneLabel}</span>
+      </div>
+      {minimapSvg}
       {hud.activeWaypoint && (
         <div className="mt-1 text-[9px] font-bold text-[#7A3B2E] truncate">
           Arah: {hud.activeWaypoint.label}
@@ -658,17 +682,81 @@ export function HudOverlay({
     </div>
   );
 
+  const mobileMinimapPopover = mobileMapOpen ? (
+    <div
+      className="pointer-events-auto bg-[#F7F3E9]/98 border-2 border-[#1E2420] rounded-[4px] p-1.5 hard-shadow-sm w-[152px] [@media(max-height:480px)]:w-[126px]"
+      data-testid="campus-minimap-mobile"
+    >
+      <div className="flex items-center justify-between gap-1 text-[9px] font-extrabold uppercase tracking-wider text-[#525B54] mb-1">
+        <span>Denah Kampus</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            (e.currentTarget as HTMLButtonElement).blur();
+            setMobileMapOpen(false);
+          }}
+          aria-label="Tutup denah"
+          className="w-4 h-4 rounded-[2px] border border-[#1E2420] bg-[#FFFDF5] text-[#1E2420] flex items-center justify-center leading-none text-[10px] font-bold cursor-pointer"
+        >
+          ×
+        </button>
+      </div>
+      {minimapSvg}
+      <div className="mt-1 text-[9px] font-bold text-[#2F5D3A] truncate">
+        {hud.currentZoneLabel}
+      </div>
+      {hud.activeWaypoint && (
+        <div className="text-[9px] font-bold text-[#7A3B2E] truncate">
+          → {hud.activeWaypoint.label}
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  const mobileMapToggleButton = (
+    <button
+      type="button"
+      data-testid="mobile-minimap-toggle"
+      aria-expanded={mobileMapOpen}
+      onClick={(e) => {
+        (e.currentTarget as HTMLButtonElement).blur();
+        setMobileMapOpen((prev) => !prev);
+      }}
+      className={`pointer-events-auto h-7 px-2 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm text-[10px] font-extrabold tracking-wide flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px] transition-colors cursor-pointer ${
+        mobileMapOpen
+          ? 'bg-[#2F5D3A] text-[#FFFDF5]'
+          : 'bg-[#F7F3E9]/95 text-[#1E2420]'
+      }`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="w-3 h-3 shrink-0"
+        aria-hidden="true"
+      >
+        <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+        <line x1="9" y1="3" x2="9" y2="18" />
+        <line x1="15" y1="6" x2="15" y2="21" />
+      </svg>
+      <span>{mobileMapOpen ? 'Tutup' : 'Denah'}</span>
+    </button>
+  );
+
   return (
     <div className="fixed inset-0 z-20 pointer-events-none select-none">
-      {/* TOP-CENTER TRANSIT OBJECTIVE BANNER ON WIDER SCREENS (mobile shows objective cleanly in top-left above minimap) */}
+      {/* TOP-CENTER TRANSIT OBJECTIVE BANNER ON DESKTOP */}
       {phase === 'playing' && (isPrologue || transitTarget !== null) && (
-        <div className="hidden md:flex absolute top-4 left-1/2 -translate-x-1/2 px-4 max-w-md w-full justify-center z-20">
+        <div className="hidden lg:flex absolute top-4 left-1/2 -translate-x-1/2 px-4 max-w-md w-full justify-center z-20">
           <div className="relative bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-4 py-2.5 hard-shadow-sm text-center">
             <div
               className="tape-strip absolute -top-2.5 left-1/2 -translate-x-1/2 w-12 h-4 -rotate-1"
               aria-hidden="true"
             />
-            <p className="text-xs sm:text-sm font-bold text-[#1E2420]">
+            <p className="text-sm font-bold text-[#1E2420]">
               {transitTarget === 'chapter2'
                 ? 'Jalan ke Pendopo untuk menemui Nadia'
                 : transitTarget === 'chapter3'
@@ -686,34 +774,57 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* PROLOGUE TOP-LEFT OBJECTIVE + MINIMAP STACK (visible on both desktop & mobile!) */}
+      {/* PROLOGUE HUD — COMPACT MOBILE (< lg) */}
       {phase === 'playing' && isPrologue && (
-        <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-col gap-2 max-w-[210px] sm:max-w-[230px]">
+        <div className="lg:hidden absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] flex flex-col items-start gap-1.5 max-w-[calc(100vw-142px)] sm:max-w-[252px]">
+          <div className="bg-[#F7F3E9]/95 border-2 border-[#1E2420] rounded-[4px] px-2.5 py-1.5 hard-shadow-sm w-full">
+            <div className="flex items-center justify-between gap-2 text-[9px] font-extrabold uppercase tracking-wider text-[#2F5D3A]">
+              <span>Prolog · Objektif</span>
+            </div>
+            <p className="mt-0.5 text-[11px] font-bold text-[#1E2420] leading-tight">
+              Ke Kantin Ten — Meja 4 (Bima)
+            </p>
+            {hud.activeWaypoint && (
+              <p className="mt-0.5 text-[10px] font-semibold text-[#7A3B2E] truncate">
+                → {hud.activeWaypoint.label}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {mobileMapToggleButton}
+          </div>
+          {mobileMinimapPopover}
+        </div>
+      )}
+
+      {/* PROLOGUE HUD — FULL DESKTOP (lg+) */}
+      {phase === 'playing' && isPrologue && (
+        <div className="hidden lg:flex absolute top-4 left-4 flex-col gap-2 max-w-[230px]">
           <div className="relative bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-2.5 py-2 hard-shadow-sm -rotate-[0.4deg]">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#2F5D3A] border-b border-dashed border-[#C8BC9D] pb-0.5">
               Prolog · Objektif
             </div>
-            <p className="mt-1 text-[11px] sm:text-xs font-bold text-[#1E2420] leading-snug">
+            <p className="mt-1 text-xs font-bold text-[#1E2420] leading-snug">
               Jalan ke Kantin Ten — Meja 4 untuk menemui Bima
             </p>
           </div>
-          {minimapPanel}
+          {desktopMinimapPanel}
         </div>
       )}
 
       {/* MINIMAL STORY SCORE FLASH (only fades in when score changes during story) */}
       {isStory && scoreFlash && (
-        <div className="absolute top-12 left-3 sm:left-5">
-          <div className="relative bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-3.5 py-2 hard-shadow-sm -rotate-1">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#525B54]">
+        <div className="absolute top-5 lg:top-12 left-2.5 lg:left-5">
+          <div className="relative bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-2.5 py-1.5 lg:px-3.5 lg:py-2 hard-shadow-sm lg:-rotate-1">
+            <div className="text-[9px] lg:text-[10px] font-bold uppercase tracking-wider text-[#525B54]">
               {scoreFlash.label}
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-hand text-3xl font-bold text-[#1E2420] tabular-nums leading-none">
+            <div className="flex items-baseline gap-1.5 lg:gap-2">
+              <span className="font-hand text-2xl lg:text-3xl font-bold text-[#1E2420] tabular-nums leading-none">
                 {responsibilityScore}
               </span>
               <span
-                className={`text-xs font-extrabold tabular-nums ${
+                className={`text-[11px] lg:text-xs font-extrabold tabular-nums ${
                   scoreFlash.delta >= 0 ? 'text-[#2F5D3A]' : 'text-[#B4552D]'
                 }`}
               >
@@ -725,10 +836,127 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* CHAPTERS 1-3 ACTIVE GAMEPLAY HUD */}
+      {/* CHAPTERS 1-3 ACTIVE GAMEPLAY HUD — COMPACT MOBILE (< lg) */}
       {phase === 'playing' && !isPrologue && (
-        <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-col gap-2 max-w-[208px] sm:max-w-[264px]">
-          <div className="relative bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-2.5 py-2 sm:px-3.5 sm:py-2.5 hard-shadow-sm -rotate-[0.6deg]">
+        <div className="lg:hidden absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] flex flex-col items-start gap-1.5 max-w-[calc(100vw-142px)] sm:max-w-[252px]">
+          <div className="bg-[#F7F3E9]/95 border-2 border-[#1E2420] rounded-[4px] px-2.5 py-1.5 hard-shadow-sm w-full">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#2F5D3A] truncate">
+                {CHAPTER_COMPACT_LABEL[chapterId]}
+              </span>
+              <span
+                data-spot-counter="true"
+                className="text-[10px] font-extrabold text-[#1E2420] tabular-nums shrink-0"
+              >
+                Spot {completedSpotsInChapter}/{totalSpotsInChapter}
+              </span>
+            </div>
+
+            <div className="mt-1 flex items-center gap-1.5">
+              <div className="flex items-baseline gap-0.5 shrink-0">
+                <span className="text-[9px] font-bold uppercase text-[#525B54]">
+                  Skor
+                </span>
+                <span className="font-hand text-lg font-bold text-[#1E2420] tabular-nums leading-none">
+                  {responsibilityScore}
+                </span>
+              </div>
+
+              <div className="h-3 w-[1.5px] bg-[#C8BC9D] shrink-0" />
+
+              <div
+                className="flex items-center gap-1 flex-1 min-w-0"
+                aria-label={`Kebersihan Kampus ${cleanlinessScore} persen`}
+              >
+                <span className="text-[10px] font-extrabold text-[#2F5D3A] tabular-nums shrink-0">
+                  {cleanlinessScore}%
+                </span>
+                <div className="flex-1 min-w-[28px] h-2 bg-[#FFFDF5] border border-[#1E2420] p-[0.5px]">
+                  <div
+                    style={{ width: `${Math.max(4, cleanlinessScore)}%` }}
+                    className="h-full bg-[#2F5D3A] transition-[width] duration-300"
+                  />
+                </div>
+              </div>
+
+              <span className="text-[10px] font-bold text-[#525B54] tabular-nums shrink-0">
+                Sisa {remainingActionsInChapter}
+              </span>
+            </div>
+          </div>
+
+          {/* COMPACT TRANSIT CUE ON MOBILE */}
+          {transitTarget !== null && (
+            <div className="bg-[#F7F3E9]/95 border-2 border-[#1E2420] rounded-[4px] px-2 py-1 hard-shadow-sm max-w-full">
+              <p className="text-[10px] font-bold text-[#1E2420] leading-tight truncate">
+                Tujuan:{' '}
+                {transitTarget === 'chapter2'
+                  ? 'Pendopo (Nadia)'
+                  : 'Ruang Kelas Gedung D'}
+              </p>
+              {hud.activeWaypoint && (
+                <p className="text-[9px] font-semibold text-[#7A3B2E] truncate">
+                  → {hud.activeWaypoint.label}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* COMPACT MICRO-CHIPS: DENAH TOGGLE + CARRIED BADGE + TIMER */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {mobileMapToggleButton}
+
+            {transitTarget === null && (
+              <div
+                className={`h-7 px-2 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm text-[10px] font-extrabold tabular-nums flex items-center gap-1 ${
+                  carriedItems.length >= MAX_CARRY
+                    ? 'bg-[#FAECE5] text-[#B4552D]'
+                    : carriedItems.length > 0
+                      ? 'bg-[#EAF3EC] text-[#1E2420]'
+                      : 'bg-[#FFFDF5]/95 text-[#525B54]'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 border border-[#1E2420] shrink-0 ${
+                    carriedItems.length > 0 ? 'bg-[#2F5D3A]' : 'bg-[#E5DEC9]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {carriedItems.length >= MAX_CARRY
+                    ? `Penuh ${carriedItems.length}/${MAX_CARRY}`
+                    : `Bawa ${carriedItems.length}/${MAX_CARRY}`}
+                </span>
+              </div>
+            )}
+
+            {transitTarget === null && carriedReturnItem && (
+              <div className="h-7 px-2 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm bg-[#FAECE5] text-[#B4552D] text-[10px] font-extrabold flex items-center max-w-[156px] truncate">
+                <span className="truncate">Antar: {carriedReturnItem.name}</span>
+              </div>
+            )}
+
+            {missionIndex === 1 && timerSeconds !== null && (
+              <div
+                className={`h-7 px-2 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm bg-[#FFFDF5]/95 text-[10px] font-extrabold tabular-nums flex items-center gap-1 ${
+                  timerSeconds <= 30 ? 'text-[#B4552D]' : 'text-[#1E2420]'
+                }`}
+              >
+                <span>
+                  {timerSeconds > 0 ? formatTimer(timerSeconds) : 'Lewat'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {mobileMinimapPopover}
+        </div>
+      )}
+
+      {/* CHAPTERS 1-3 ACTIVE GAMEPLAY HUD — FULL DESKTOP (lg+) */}
+      {phase === 'playing' && !isPrologue && (
+        <div className="hidden lg:flex absolute top-4 left-4 flex-col gap-2 max-w-[264px]">
+          <div className="relative bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-3.5 py-2.5 hard-shadow-sm -rotate-[0.6deg]">
             <div
               className="tape-strip absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 rotate-1"
               aria-hidden="true"
@@ -802,75 +1030,23 @@ export function HudOverlay({
             )}
           </div>
 
-          {/* MOBILE TRANSIT OBJECTIVE CUE (desktop uses top-center banner) */}
-          {transitTarget !== null && (
-            <div className="md:hidden bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-2.5 py-1.5 hard-shadow-sm">
-              <div className="text-[9px] font-extrabold uppercase tracking-wider text-[#2F5D3A]">
-                Objektif Selanjutnya
-              </div>
-              <p className="text-[11px] font-bold text-[#1E2420] leading-snug">
-                {transitTarget === 'chapter2'
-                  ? 'Jalan ke Pendopo untuk menemui Nadia'
-                  : 'Jalan ke Ruang Kelas Gedung D'}
-              </p>
-            </div>
-          )}
-
-          {/* ALWAYS-VISIBLE CAMPUS MINIMAP (desktop & mobile) */}
-          {minimapPanel}
-
-          {/* MOBILE CARRIED SUMMARY (shown during active chapter spot tasks) */}
-          {transitTarget === null && (
-            <div className="lg:hidden bg-[#FFFDF5] border-2 border-[#1E2420] rounded-[4px] px-2.5 py-2 hard-shadow-sm">
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#525B54] mb-1">
-                <span>Di Tangan</span>
-                <span className="tabular-nums text-[#1E2420]">
-                  Sampah {carriedItems.length}/{MAX_CARRY}
-                </span>
-              </div>
-              {carriedReturnItem && (
-                <div className="mb-1.5 px-2 py-1 bg-[#FAECE5] border border-[#1E2420] text-[11px] font-bold text-[#B4552D] leading-tight">
-                  Antar: {carriedReturnItem.name}
-                </div>
-              )}
-              {carriedItems.length === 0 ? (
-                !carriedReturnItem && (
-                  <p className="text-[11px] text-[#525B54]">
-                    Dekati spot lalu ikuti tombol aksi
-                  </p>
-                )
-              ) : (
-                <div className="flex flex-col gap-1">
-                  {carriedItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-1.5 text-[11px] leading-tight font-semibold text-[#1E2420]"
-                    >
-                      <span
-                        className="w-2 h-2 shrink-0 bg-[#2F5D3A] border border-[#1E2420]"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.name}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          {desktopMinimapPanel}
         </div>
       )}
 
       {/* FEEDBACK TOAST */}
       {toast && phase === 'playing' && (
         <div
-          className={`absolute left-1/2 -translate-x-1/2 px-3 w-full max-w-md flex justify-center z-30 ${
-            isPrologue || transitTarget !== null
-              ? 'top-24 sm:top-24'
-              : 'top-16 sm:top-5'
+          className={`absolute left-1/2 -translate-x-1/2 px-3 w-full max-w-[calc(100vw-20px)] lg:max-w-md flex justify-center z-30 ${
+            transitTarget !== null
+              ? 'top-[132px] lg:top-24'
+              : isPrologue
+                ? 'top-[104px] lg:top-24'
+                : 'top-[96px] lg:top-5'
           }`}
         >
           <div
-            className={`px-4 py-2.5 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm text-xs sm:text-sm font-semibold leading-snug text-center ${
+            className={`px-3 py-1.5 lg:px-4 lg:py-2.5 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm text-[11px] lg:text-sm font-semibold leading-snug text-center max-w-[280px] sm:max-w-[340px] lg:max-w-md ${
               toast.tone === 'success'
                 ? 'bg-[#EAF3EC] text-[#1E2420]'
                 : toast.tone === 'warning'
@@ -888,14 +1064,14 @@ export function HudOverlay({
         <div
           data-hold-progress="true"
           style={{
-            left: `${Math.min(Math.max(hud.holdProgress.screenX, 90), window.innerWidth - 90)}px`,
-            top: `${Math.min(Math.max(hud.holdProgress.screenY - 24, 96), window.innerHeight - 160)}px`,
+            left: `${Math.min(Math.max(hud.holdProgress.screenX, isCompactViewport ? 68 : 90), vw - (isCompactViewport ? 68 : 90))}px`,
+            top: `${Math.min(Math.max(hud.holdProgress.screenY - 24, isCompactViewport ? 114 : 96), vh - (isCompactViewport ? 120 : 160))}px`,
           }}
           className="absolute -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none"
         >
-          <div className="bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-3 py-2 hard-shadow-sm flex flex-col items-center">
-            <div className="relative w-16 h-16 flex items-center justify-center">
-              <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
+          <div className="bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] px-2.5 py-1.5 lg:px-3 lg:py-2 hard-shadow-sm flex flex-col items-center">
+            <div className="relative w-12 h-12 lg:w-16 lg:h-16 flex items-center justify-center">
+              <svg viewBox="0 0 64 64" className="w-12 h-12 lg:w-16 lg:h-16 -rotate-90">
                 <circle
                   cx="32"
                   cy="32"
@@ -916,11 +1092,11 @@ export function HudOverlay({
                   strokeDashoffset={ringOffset}
                 />
               </svg>
-              <span className="absolute font-hand text-xl font-bold text-[#1E2420] tabular-nums">
+              <span className="absolute font-hand text-base lg:text-xl font-bold text-[#1E2420] tabular-nums">
                 {holdPct}%
               </span>
             </div>
-            <span className="mt-1 text-[11px] font-extrabold uppercase tracking-wider text-[#2F5D3A]">
+            <span className="mt-0.5 lg:mt-1 text-[10px] lg:text-[11px] font-extrabold uppercase tracking-wider text-[#2F5D3A]">
               {hud.holdProgress.actionVerb === 'HAPUS' ? 'Menghapus...' : 'Mengelap...'}
             </span>
           </div>
@@ -936,15 +1112,15 @@ export function HudOverlay({
         !hud.holdProgress && (
           <div
             style={{
-              left: `${Math.min(Math.max(hud.nearbyPrompt.screenX, 110), window.innerWidth - 110)}px`,
-              top: `${Math.min(Math.max(hud.nearbyPrompt.screenY - 56, 78), window.innerHeight - 170)}px`,
+              left: `${Math.min(Math.max(hud.nearbyPrompt.screenX, isCompactViewport ? 96 : 110), vw - (isCompactViewport ? 96 : 110))}px`,
+              top: `${Math.min(Math.max(hud.nearbyPrompt.screenY - (isCompactViewport ? 42 : 56), isCompactViewport ? 128 : 78), vh - (isCompactViewport ? 122 : 170))}px`,
             }}
             className="absolute -translate-x-1/2 -translate-y-full pointer-events-none"
           >
-            <div className="bg-[#FFFDF5] border-2 border-[#1E2420] rounded-[4px] px-3 py-1.5 hard-shadow-sm whitespace-nowrap">
-              <div className="flex items-center gap-2">
+            <div className="bg-[#FFFDF5]/95 lg:bg-[#FFFDF5] border-2 border-[#1E2420] rounded-[4px] px-2 py-1 lg:px-3 lg:py-1.5 hard-shadow-sm max-w-[184px] lg:max-w-none lg:whitespace-nowrap">
+              <div className="flex items-center gap-1.5 lg:gap-2">
                 <span
-                  className={`px-1.5 py-0.5 text-[#FFFDF5] text-[10px] font-extrabold border border-[#1E2420] ${
+                  className={`hidden lg:inline-block px-1.5 py-0.5 text-[#FFFDF5] text-[10px] font-extrabold border border-[#1E2420] shrink-0 ${
                     hud.nearbyPrompt.isHold
                       ? 'bg-[#B4552D]'
                       : hud.nearbyPrompt.type === 'return_drop' ||
@@ -955,11 +1131,22 @@ export function HudOverlay({
                 >
                   {hud.nearbyPrompt.keyBadge}
                 </span>
-                <span className="text-xs font-bold text-[#1E2420]">
+                <span
+                  className={`lg:hidden w-2 h-2 rounded-full border border-[#1E2420] shrink-0 ${
+                    hud.nearbyPrompt.isHold
+                      ? 'bg-[#B4552D]'
+                      : hud.nearbyPrompt.type === 'return_drop' ||
+                          hud.nearbyPrompt.type === 'return_pickup'
+                        ? 'bg-[#8C5327]'
+                        : 'bg-[#2F5D3A]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] lg:text-xs font-bold text-[#1E2420] truncate">
                   {hud.nearbyPrompt.label}
                 </span>
               </div>
-              <div className="text-[11px] text-[#525B54] mt-0.5">
+              <div className="text-[10px] lg:text-[11px] text-[#525B54] mt-0.5 truncate">
                 {hud.nearbyPrompt.sublabel}
                 {hud.nearbyPrompt.isOthersTrash ? ' · 2x Skor' : ''}
               </div>
@@ -970,7 +1157,7 @@ export function HudOverlay({
       {/* SIMPLE SINGLE GENERAL-BIN PAPER PROMPT (NO category picker) */}
       {showGeneralBinPrompt && (
         <div
-          className="absolute bottom-36 lg:bottom-20 left-1/2 -translate-x-1/2 px-3 pointer-events-auto"
+          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-20 left-1/2 -translate-x-1/2 px-2 pointer-events-auto max-w-[calc(100vw-192px)] lg:max-w-none z-25"
           data-general-bin-prompt="true"
         >
           <button
@@ -979,12 +1166,12 @@ export function HudOverlay({
               (e.currentTarget as HTMLButtonElement).blur();
               onThrowGeneralBin();
             }}
-            className="bg-[#F7F3E9] hover:bg-[#EAF3EC] border-2 border-[#1E2420] rounded-[4px] px-4 py-2.5 hard-shadow-sm flex items-center gap-2.5 cursor-pointer active:translate-y-[1px]"
+            className="bg-[#F7F3E9] hover:bg-[#EAF3EC] border-2 border-[#1E2420] rounded-[4px] px-3 py-2 lg:px-4 lg:py-2.5 hard-shadow-sm flex items-center gap-2 lg:gap-2.5 cursor-pointer active:translate-y-[1px]"
           >
-            <span className="px-2 py-0.5 bg-[#2F5D3A] text-[#FFFDF5] text-xs font-extrabold border border-[#1E2420]">
+            <span className="hidden lg:inline-block px-2 py-0.5 bg-[#2F5D3A] text-[#FFFDF5] text-xs font-extrabold border border-[#1E2420]">
               E
             </span>
-            <span className="text-xs sm:text-sm font-bold text-[#1E2420]">
+            <span className="text-[11px] lg:text-sm font-bold text-[#1E2420] whitespace-nowrap">
               Buang {carriedItems.length} sampah?
             </span>
           </button>

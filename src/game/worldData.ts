@@ -1624,10 +1624,10 @@ export function buildAllCameraSolidVolumes(): SolidCameraBox[] {
     { id: 'cam_guard_post', minX: GUARD_POST.minX - 0.4, maxX: GUARD_POST.maxX + 0.4, minZ: GUARD_POST.minZ - 0.4, maxZ: GUARD_POST.maxZ + 0.4, minY: 0, maxY: 4.8, category: 'building' },
     {
       id: 'cam_kantin_ten',
-      minX: CANTEEN_STALL.x - CANTEEN_STALL.width / 2 - 0.45,
-      maxX: CANTEEN_STALL.x + CANTEEN_STALL.width / 2 + 0.45,
-      minZ: CANTEEN_STALL.z - CANTEEN_STALL.depth / 2 - 0.45,
-      maxZ: CANTEEN_STALL.z + CANTEEN_STALL.depth / 2 + 0.45,
+      minX: CANTEEN_STALL.x - CANTEEN_STALL.width / 2 - 0.12,
+      maxX: CANTEEN_STALL.x + CANTEEN_STALL.width / 2 + 0.12,
+      minZ: CANTEEN_STALL.z - CANTEEN_STALL.depth / 2 - 0.12,
+      maxZ: CANTEEN_STALL.z + CANTEEN_STALL.depth / 2 + 0.12,
       minY: 0,
       maxY: 5.4,
       category: 'building',
@@ -1770,16 +1770,27 @@ export function buildAllCameraSolidVolumes(): SolidCameraBox[] {
       category: 'roof',
     },
 
-    // 7. Giant Banyan Tree (Pohon Beringin trunk/bench + overhead foliage crown) & ALL Campus Trees
+    // 7. Giant Banyan Tree (Pohon Beringin trunk + circular bench + overhead foliage crown) & ALL Campus Trees
     {
       id: 'cam_beringin_trunk',
-      minX: BERINGIN_SPEC.x - 3.4,
-      maxX: BERINGIN_SPEC.x + 3.4,
-      minZ: BERINGIN_SPEC.z - 3.4,
-      maxZ: BERINGIN_SPEC.z + 3.4,
+      minX: BERINGIN_SPEC.x - 2.35,
+      maxX: BERINGIN_SPEC.x + 2.35,
+      minZ: BERINGIN_SPEC.z - 2.35,
+      maxZ: BERINGIN_SPEC.z + 2.35,
       minY: 0,
       maxY: 5.2,
       category: 'tree',
+    },
+    {
+      id: 'cam_beringin_bench',
+      minX: BERINGIN_SPEC.x - 3.3,
+      maxX: BERINGIN_SPEC.x + 3.3,
+      minZ: BERINGIN_SPEC.z - 3.3,
+      maxZ: BERINGIN_SPEC.z + 3.3,
+      minY: 0,
+      maxY: 0.8,
+      category: 'prop',
+      thinProp: true,
     },
     {
       id: 'cam_beringin_canopy',
@@ -1935,6 +1946,7 @@ export function buildAllCameraSolidVolumes(): SolidCameraBox[] {
         minY: 0,
         maxY: 0.95,
         category: 'prop' as const,
+        thinProp: true,
       },
       {
         id: `cam_table_${t.id}_umbrella`,
@@ -1945,6 +1957,7 @@ export function buildAllCameraSolidVolumes(): SolidCameraBox[] {
         minY: 2.05,
         maxY: 2.8,
         category: 'roof' as const,
+        thinProp: true,
       },
     ]),
     ...DROP_TARGETS.map((dt) => ({
@@ -1995,6 +2008,7 @@ export function buildAllCameraSolidVolumes(): SolidCameraBox[] {
       minY: 0,
       maxY: 1.15,
       category: 'prop',
+      thinProp: true,
     },
     {
       id: 'cam_octagon_roof',

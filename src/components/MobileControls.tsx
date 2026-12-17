@@ -24,7 +24,6 @@ export function MobileControls({
   const pointerIdRef = useRef<number | null>(null);
   const actionPointerIdRef = useRef<number | null>(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
-  const maxRadius = 38;
 
   if (!visible) return null;
 
@@ -32,6 +31,7 @@ export function MobileControls({
     const pad = padRef.current;
     if (!pad) return;
     const rect = pad.getBoundingClientRect();
+    const maxRadius = Math.max(24, rect.width * 0.34);
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     let dx = clientX - cx;
@@ -73,7 +73,7 @@ export function MobileControls({
 
   return (
     <div
-      className="lg:hidden fixed inset-x-0 bottom-0 z-25 pointer-events-none px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex items-end justify-between"
+      className="lg:hidden fixed inset-x-0 bottom-0 z-25 pointer-events-none px-3 sm:px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-end justify-between"
       aria-label="Kontrol layar sentuh"
     >
       <div
@@ -93,17 +93,17 @@ export function MobileControls({
         }}
         onPointerCancel={resetStick}
         style={{ touchAction: 'none' }}
-        className="pointer-events-auto relative w-28 h-28 rounded-full bg-[#F7F3E9] border-2 border-[#1E2420] hard-shadow-sm flex items-center justify-center select-none"
+        className="pointer-events-auto relative w-24 h-24 [@media(max-height:460px)]:w-[84px] [@media(max-height:460px)]:h-[84px] rounded-full bg-[#F7F3E9]/85 backdrop-blur-[1px] border-2 border-[#1E2420] hard-shadow-sm flex items-center justify-center select-none"
       >
         <div
-          className="absolute inset-4 rounded-full border border-dashed border-[#A89F8D] pointer-events-none"
+          className="absolute inset-3.5 rounded-full border border-dashed border-[#A89F8D] pointer-events-none"
           aria-hidden="true"
         />
         <div
           style={{
             transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
           }}
-          className="w-12 h-12 rounded-full bg-[#2F5D3A] border-2 border-[#1E2420] pointer-events-none"
+          className="w-10 h-10 [@media(max-height:460px)]:w-9 [@media(max-height:460px)]:h-9 rounded-full bg-[#2F5D3A] border-2 border-[#1E2420] pointer-events-none"
         />
       </div>
 
@@ -124,7 +124,9 @@ export function MobileControls({
           onPointerCancel={releaseAction}
           aria-label={buttonLabel}
           style={{ touchAction: 'none' }}
-          className={`pointer-events-auto w-20 h-20 rounded-full border-2 border-[#1E2420] hard-shadow-sm font-extrabold text-[11px] leading-tight px-1 text-center tracking-wide flex items-center justify-center active:translate-x-[2px] active:translate-y-[2px] transition-transform select-none cursor-pointer ${buttonBg}`}
+          className={`pointer-events-auto w-[70px] h-[70px] [@media(max-height:460px)]:w-16 [@media(max-height:460px)]:h-16 rounded-full border-2 border-[#1E2420] hard-shadow-sm font-extrabold text-[10px] sm:text-[11px] leading-tight px-1 text-center tracking-wide flex items-center justify-center active:translate-x-[2px] active:translate-y-[2px] transition-all select-none cursor-pointer ${buttonBg} ${
+            canInteract ? 'opacity-100' : 'opacity-75'
+          }`}
         >
           {buttonLabel}
         </button>

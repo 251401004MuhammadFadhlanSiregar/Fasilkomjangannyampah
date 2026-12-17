@@ -2393,8 +2393,13 @@ export function createKantin10KV(
     depth: 0.2,
     texture: frontSignTex,
     facing: '+z',
-    isCameraWall: true,
+    isCameraWall: false,
     supportLegHeight: 0.42,
+  });
+  signFront.traverse((sub) => {
+    if (sub instanceof THREE.Mesh) {
+      sub.userData.isCameraRoof = true;
+    }
   });
   signFront.position.set(0, 5.62, stall.depth / 2 + 2.35);
 

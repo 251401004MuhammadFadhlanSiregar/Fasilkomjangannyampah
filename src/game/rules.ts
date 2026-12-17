@@ -1292,6 +1292,17 @@ export function computeOrbitCameraPoint(
  * 3) Thin-prop lens protection (lamp posts, trees, signposts, bins never let the camera enter or hover against them, without slamming the arm from mid-range)
  * 4) Strict multi-pass depenetration against ALL volumes guaranteeing ZERO frames inside any geometry
  */
+function isSightlineFadeableVolume(v: CameraSolidVolume): boolean {
+  // Overhead canopies/roofs, slender thin props, and low hedges/vehicles/ditch/furniture (<= 2.15m)
+  // NEVER slam the elevated third-person camera ray into Raka — the camera looks cleanly over them
+  // or fades overhead canopies, while depenetrateCameraPoint STILL strictly prevents lens penetration!
+  return (
+    Boolean(v.thinProp) ||
+    v.category === 'roof' ||
+    (v.category !== 'building' && v.maxY <= 2.15)
+  );
+}
+
 export function resolveThirdPersonCamera(
   head: { x: number; y: number; z: number },
   camYaw: number,
@@ -1300,16 +1311,17 @@ export function resolveThirdPersonCamera(
   volumes: readonly CameraSolidVolume[],
   worldBound: number,
   sphereRadius = CAMERA_SPHERE_RADIUS,
+  preferredYawOffset = 0,
 ): ResolvedThirdPersonCamera {
   const clampedBaseDist = Math.max(CAMERA_MIN_DISTANCE, Math.min(CAMERA_MAX_DISTANCE, baseDist));
   const clampedBasePitch = Math.max(0.14, Math.min(CAMERA_MAX_LIFT_PITCH, basePitch));
 
-  // Separate solid structural blockers (buildings, walls, hedges, roofs, vehicles, pillars)
-  // from slender localized props (lamps, trees, signposts, trash bins) that fade per-object when mid-sightline.
+  // Separate solid structural blockers (buildings, walls, hedges, vehicles, solid trunks)
+  // from fadeable overhead canopies/roofs & slender localized props (umbrellas, lamps, trees, signposts, bins, tables).
   const structuralVolumes: CameraSolidVolume[] = [];
   const thinVolumes: CameraSolidVolume[] = [];
   for (let i = 0; i < volumes.length; i++) {
-    if (volumes[i].thinProp) {
+    if (isSightlineFadeableVolume(volumes[i])) {
       thinVolumes.push(volumes[i]);
     } else {
       structuralVolumes.push(volumes[i]);
@@ -1331,8 +1343,8 @@ export function resolveThirdPersonCamera(
   );
   const baseClearDist = baseFullLen * baseCast.bestT;
 
-  // In tight spaces (< 3.8m), try gentle capped pitch lifts (strictly <= CAMERA_MAX_LIFT_PITCH = 0.72 rad)
-  // so camera glides over low/medium obstacles (hedges, parit, motorcycles) while keeping Raka in lower-center frame!
+  // In tight spaces (< 3.8m), try gentle capped pitch lifts strictly along user's exact camYaw (<= 0.72 rad)
+  // so camera glides cleanly over low/medium obstacles (hedges, parit, motorcycles) with 0-deg yaw flip!
   if (baseCast.bestT < 0.99 && baseClearDist < 3.8) {
     let bestScore = baseClearDist;
     const liftSteps = [0.08, 0.16, 0.24, 0.30];
@@ -1362,9 +1374,8 @@ export function resolveThirdPersonCamera(
     }
   }
 
-  // Progressive three-band corner & hedge-lip pre-compression feeler: when the chosen ray is clear, check wider soft cones
-  // (+0.35m, +0.75m, +1.15m) against structural walls/hedges (>=1.2m, excluding overhead roofs).
-  // Soft feeler does NOT set `clamped = true`, so stepOrbitalCamera glides smoothly inward BEFORE hitting a sharp wall corner or hedge lip!
+  // Smooth multi-probe corner pre-compression STRICTLY against tall solid structures (maxY >= 3.0m)
+  // so approaching a sharp building/pillar/trunk corner eases the camera arm inward smoothly instead of snapping!
   let softPrecompressed = false;
   if (chosenT >= 0.99) {
     const chosenFullLen = Math.hypot(
@@ -1372,23 +1383,29 @@ export function resolveThirdPersonCamera(
       chosenDesired.y - head.y,
       chosenDesired.z - head.z,
     );
-    const feelerStructVols = structuralVolumes.filter((v) => v.maxY >= 1.2 && v.category !== 'roof');
-    if (feelerStructVols.length > 0) {
-      const band1 = sphereCastCameraRay(head, chosenDesired, feelerStructVols, sphereRadius + 0.35, false);
-      const band2 = sphereCastCameraRay(head, chosenDesired, feelerStructVols, sphereRadius + 0.75, false);
-      const band3 = sphereCastCameraRay(head, chosenDesired, feelerStructVols, sphereRadius + 1.15, false);
-      if (band1.bestT < 0.99) {
-        const targetT = Math.max(band1.bestT, CAMERA_MIN_DISTANCE / Math.max(0.1, chosenFullLen));
-        chosenT = 1.0 - (1.0 - targetT) * 0.85;
-        softPrecompressed = true;
-      } else if (band2.bestT < 0.99) {
-        const targetT = Math.max(band2.bestT, CAMERA_MIN_DISTANCE / Math.max(0.1, chosenFullLen));
-        chosenT = 1.0 - (1.0 - targetT) * 0.58;
-        softPrecompressed = true;
-      } else if (band3.bestT < 0.99) {
-        const targetT = Math.max(band3.bestT, CAMERA_MIN_DISTANCE / Math.max(0.1, chosenFullLen));
-        chosenT = 1.0 - (1.0 - targetT) * 0.28;
-        softPrecompressed = true;
+    const feelerTallVols = structuralVolumes.filter((v) => v.maxY >= 3.0);
+    if (feelerTallVols.length > 0) {
+      const probeSpecs: Array<{ pad: number; blend: number }> = [
+        { pad: 0.28, blend: 0.86 },
+        { pad: 0.54, blend: 0.68 },
+        { pad: 0.80, blend: 0.48 },
+        { pad: 1.06, blend: 0.28 },
+        { pad: 1.32, blend: 0.14 },
+      ];
+      for (const probe of probeSpecs) {
+        const feeler = sphereCastCameraRay(
+          head,
+          chosenDesired,
+          feelerTallVols,
+          sphereRadius + probe.pad,
+          false,
+        );
+        if (feeler.bestT < 0.99) {
+          const targetT = Math.max(feeler.bestT, CAMERA_MIN_DISTANCE / Math.max(0.1, chosenFullLen));
+          chosenT = 1.0 - (1.0 - targetT) * probe.blend;
+          softPrecompressed = true;
+          break;
+        }
       }
     }
   }
@@ -1398,15 +1415,15 @@ export function resolveThirdPersonCamera(
   let cz = head.z + (chosenDesired.z - head.z) * chosenT;
   let clamped = !softPrecompressed && chosenT < 0.999;
 
-  // Near-lens thin-prop guard: if a compact thin prop (bin, signpost, lamp, narrow trunk) sits right at the camera lens,
-  // pull cleanly just in front of it (pull delta <= 1.8m). Wide overhead tree canopies slide smoothly around their edge via depenetration!
+  // Near-lens thin-prop guard: if a slender vertical thin prop (bin, signpost, lamp, narrow trunk) sits right at the lens,
+  // pull cleanly just in front of it (<= 1.6m). Overhead roof slabs & wide canopies nudge gently vertically via depenetration!
   if (thinVolumes.length > 0) {
     const curLen = Math.hypot(cx - head.x, cy - head.y, cz - head.z);
     if (curLen > CAMERA_HARD_MIN_DISTANCE + 0.1) {
-      const thinHit = findPenetratedCameraVolume(cx, cy, cz, thinVolumes, sphereRadius + 0.08);
-      if (thinHit) {
+      const thinHit = findPenetratedCameraVolume(cx, cy, cz, thinVolumes, sphereRadius + 0.06);
+      if (thinHit && thinHit.category !== 'roof') {
         const thinSpan = Math.max(thinHit.maxX - thinHit.minX, thinHit.maxZ - thinHit.minZ);
-        if (thinSpan <= 2.4) {
+        if (thinSpan <= 2.2) {
           const thinRay = sphereCastCameraRay(
             head,
             { x: cx, y: cy, z: cz },
@@ -1414,7 +1431,7 @@ export function resolveThirdPersonCamera(
             sphereRadius,
           );
           const pullDist = curLen * thinRay.bestT;
-          if (pullDist >= CAMERA_HARD_MIN_DISTANCE && curLen - pullDist <= 1.8) {
+          if (pullDist >= CAMERA_HARD_MIN_DISTANCE && curLen - pullDist <= 1.6) {
             cx = head.x + (cx - head.x) * thinRay.bestT;
             cy = head.y + (cy - head.y) * thinRay.bestT;
             cz = head.z + (cz - head.z) * thinRay.bestT;
@@ -1430,35 +1447,57 @@ export function resolveThirdPersonCamera(
   cz = Math.max(-maxCam, Math.min(maxCam, cz));
   cy = Math.max(CAMERA_MIN_FLOOR_Y, cy);
 
-  // Strict multi-pass depenetration: guarantee final lens sphere NEVER intersects ANY volume (structural OR thinProp!)
+  // Strict multi-pass depenetration: guarantee final lens sphere NEVER intersects ANY volume (structural, roof, OR thinProp!)
   const depen = depenetrateCameraPoint(head, cx, cy, cz, volumes, worldBound, sphereRadius);
   cx = depen.x;
   cy = depen.y;
   cz = depen.z;
   if (depen.clamped) clamped = true;
 
-  // Tight-pinch anti-collapse guard: if Raka stands with his back flush against a low hedge or tall wall
-  // so straight-back distance collapsed < CAMERA_HARD_MIN_DISTANCE, glide smoothly upward (over low obstacles
-  // or slightly above Raka's shoulder along the clear wall face) so Raka NEVER gets clipped or lost!
+  // Tight-pinch anti-collapse guard (when Raka stands flush with his back against a solid wall/obstacle):
+  // NEVER flip 180 deg in front of Raka's face and NEVER flip 90 deg straight top-down overhead!
+  // 1) First try exact-camYaw elevated points (0 deg yaw flip) to glide over low hedges/vehicles/walls.
+  // 2) If pinned against a tall wall, try gentle progressive shoulder-slide angles (preferring previous side to prevent flicker).
   let finalDist = Math.hypot(cx - head.x, cy - head.y, cz - head.z);
   if (finalDist < CAMERA_HARD_MIN_DISTANCE) {
-    const horizX = -Math.sin(camYaw);
-    const horizZ = -Math.cos(camYaw);
-    const sideX = Math.cos(camYaw);
-    const sideZ = -Math.sin(camYaw);
-    const escapeCandidates: Array<{ x: number; y: number; z: number }> = [
-      // Try gently rising over low hedges/vehicles while keeping user's yaw
-      { x: head.x + horizX * 2.2, y: head.y + 1.75, z: head.z + horizZ * 2.2 },
-      { x: head.x + horizX * 1.6, y: head.y + 1.42, z: head.z + horizZ * 1.6 },
-      { x: head.x + horizX * 1.15, y: head.y + 1.02, z: head.z + horizZ * 1.15 },
-      // Compact over-the-shoulder escape along clear wall face (exact <= 0.72 rad pitch, compact 1.26m radius for smooth 90-deg corner pivots)
-      { x: head.x + horizX * 0.35 + sideX * 0.88, y: head.y + 0.84, z: head.z + horizZ * 0.35 + sideZ * 0.88 },
-      { x: head.x + horizX * 0.35 - sideX * 0.88, y: head.y + 0.84, z: head.z + horizZ * 0.35 - sideZ * 0.88 },
-      { x: head.x + sideX * 0.94, y: head.y + 0.84, z: head.z + sideZ * 0.94 },
-      { x: head.x - sideX * 0.94, y: head.y + 0.84, z: head.z - sideZ * 0.94 },
-      { x: head.x - horizX * 0.92, y: head.y + 1.12, z: head.z - horizZ * 0.92 },
-      { x: head.x, y: head.y + 1.45, z: head.z },
-    ];
+    const preferRight = preferredYawOffset >= 0 ? 1 : -1;
+    const escapeCandidates: Array<{ x: number; y: number; z: number; pitch: number }> = [];
+
+    // Tier 1: Exact user camYaw (0 deg yaw flip!) at gently lifted pitches <= CAMERA_MAX_LIFT_PITCH
+    for (const [d, p] of [
+      [2.6, 0.58],
+      [2.1, 0.66],
+      [1.75, CAMERA_MAX_LIFT_PITCH],
+      [1.45, CAMERA_MAX_LIFT_PITCH],
+    ] as const) {
+      const pt = computeOrbitCameraPoint(head, camYaw, p, d);
+      escapeCandidates.push({ ...pt, pitch: p });
+    }
+
+    // Tier 2: Gentle shoulder-slide angles around camYaw (strictly <= 72 deg; NEVER 180 deg front-flip!)
+    const shoulderAngles = [0.32, 0.58, 0.85, 1.12, 1.32];
+    for (const ang of shoulderAngles) {
+      for (const sign of [preferRight, -preferRight]) {
+        const pt = computeOrbitCameraPoint(head, camYaw + sign * ang, 0.52, 1.55);
+        escapeCandidates.push({ ...pt, pitch: 0.52 });
+      }
+    }
+
+    // Tier 3: Extreme wall-margin tangent slide (only if player head sits inside a building's padded camera margin,
+    // staying strictly sideways along the wall face at comfortable eye/shoulder pitch — NEVER 180 deg front face or 90 deg top-down!)
+    for (const [ang, distCand] of [
+      [1.57, 1.6],
+      [1.75, 1.8],
+      [1.92, 2.0],
+    ] as const) {
+      for (const sign of [preferRight, -preferRight]) {
+        for (const pitch of [0.42, 0.58]) {
+          const pt = computeOrbitCameraPoint(head, camYaw + sign * ang, pitch, distCand);
+          escapeCandidates.push({ ...pt, pitch });
+        }
+      }
+    }
+
     for (const esc of escapeCandidates) {
       const escClamped = {
         x: Math.max(-maxCam, Math.min(maxCam, esc.x)),
@@ -1476,6 +1515,7 @@ export function resolveThirdPersonCamera(
           cy = escClamped.y;
           cz = escClamped.z;
           finalDist = d;
+          chosenPitch = Math.min(CAMERA_MAX_LIFT_PITCH, esc.pitch);
           lifted = true;
           clamped = true;
           break;
@@ -1486,7 +1526,7 @@ export function resolveThirdPersonCamera(
 
   const finalHoriz = Math.hypot(cx - head.x, cz - head.z);
   const resolvedPitch = Math.max(
-    0.12,
+    0.14,
     Math.min(CAMERA_MAX_LIFT_PITCH, Math.atan2(Math.max(0.1, cy - head.y), Math.max(0.25, finalHoriz))),
   );
 
@@ -1504,7 +1544,7 @@ export function resolveThirdPersonCamera(
 
 /**
  * Guarantees an arbitrary (e.g., damped/interpolated) camera position stays strictly
- * outside EVERY Minkowski-expanded solid volume (structural AND thin props) and never crosses behind a solid wall.
+ * outside EVERY Minkowski-expanded solid volume (structural, roof, AND thin props) and never crosses behind a solid wall.
  */
 export function depenetrateCameraPoint(
   head: { x: number; y: number; z: number },
@@ -1521,8 +1561,8 @@ export function depenetrateCameraPoint(
   let clamped = false;
 
   // 1. Ensure ray from head -> (cx, cy, cz) does NOT cross through any SOLID structural volume
-  // (mid-sightline thin props fade individually instead of yanking the camera!)
-  const structuralOnly = volumes.filter((v) => !v.thinProp);
+  // (overhead roofs/canopies & slender thin props fade individually instead of yanking the camera!)
+  const structuralOnly = volumes.filter((v) => !isSightlineFadeableVolume(v));
   const rayCheck = sphereCastCameraRay(head, { x: cx, y: cy, z: cz }, structuralOnly, sphereRadius);
   if (rayCheck.bestT < 0.999) {
     cx = head.x + (cx - head.x) * rayCheck.bestT;
@@ -1531,7 +1571,7 @@ export function depenetrateCameraPoint(
     clamped = true;
   }
 
-  // 2. Iterative point-vs-padded-volume depenetration against ALL volumes (structural + thin props)
+  // 2. Iterative point-vs-padded-volume depenetration against ALL volumes (structural + roof + thin props)
   for (let pass = 0; pass < 8; pass++) {
     const hit = findPenetratedCameraVolume(cx, cy, cz, volumes, sphereRadius);
     if (!hit) break;
@@ -1543,7 +1583,39 @@ export function depenetrateCameraPoint(
     const bMinY = hit.minY !== undefined && hit.minY > 0 ? hit.minY - sphereRadius : -1.0;
     const bMaxY = hit.maxY + sphereRadius;
 
-    // First try pulling back toward player head along the arm ray (for structural walls, or thin props keeping >= hard min distance)
+    // For horizontal overhead roofs/canopies/umbrellas, gently nudge vertically just below or above the slab
+    // instead of yanking the arm horizontally or slamming toward Raka!
+    if (hit.category === 'roof') {
+      const verticalCands: Array<{ dist: number; free: boolean; sightClear: boolean; x: number; y: number; z: number }> = [];
+      if (bMinY > CAMERA_MIN_FLOOR_Y + 0.08) {
+        const belowY = Math.max(CAMERA_MIN_FLOOR_Y, bMinY - 0.04);
+        verticalCands.push({ dist: Math.abs(cy - belowY), free: false, sightClear: false, x: cx, y: belowY, z: cz });
+      }
+      const aboveY = bMaxY + 0.04;
+      const aboveHoriz = Math.hypot(cx - head.x, cz - head.z);
+      const abovePitch = Math.atan2(aboveY - head.y, Math.max(0.25, aboveHoriz));
+      if (abovePitch <= CAMERA_MAX_LIFT_PITCH + 0.04) {
+        verticalCands.push({ dist: Math.abs(aboveY - cy), free: false, sightClear: false, x: cx, y: aboveY, z: cz });
+      }
+      for (const vc of verticalCands) {
+        vc.free = findPenetratedCameraVolume(vc.x, vc.y, vc.z, volumes, sphereRadius) === null;
+        vc.sightClear = sphereCastCameraRay(head, vc, structuralOnly, sphereRadius).bestT >= 0.99;
+      }
+      verticalCands.sort((a, b) => {
+        if (a.free !== b.free) return a.free ? -1 : 1;
+        if (a.sightClear !== b.sightClear) return a.sightClear ? -1 : 1;
+        return a.dist - b.dist;
+      });
+      if (verticalCands.length > 0 && verticalCands[0].free) {
+        cx = verticalCands[0].x;
+        cy = verticalCands[0].y;
+        cz = verticalCands[0].z;
+        clamped = true;
+        continue;
+      }
+    }
+
+    // Try pulling back toward player head along the arm ray (for structural walls, or thin props keeping >= hard min distance)
     const headOutside =
       head.x <= bMinX ||
       head.x >= bMaxX ||
@@ -1573,7 +1645,7 @@ export function depenetrateCameraPoint(
         const candZ = head.z + (cz - head.z) * safeT;
         const candDist = Math.hypot(candX - head.x, candY - head.y, candZ - head.z);
         const curPointDist = Math.hypot(cx - head.x, cy - head.y, cz - head.z);
-        if (!hit.thinProp || (candDist >= CAMERA_HARD_MIN_DISTANCE && curPointDist - candDist <= 1.8)) {
+        if (!isSightlineFadeableVolume(hit) || (candDist >= CAMERA_HARD_MIN_DISTANCE && curPointDist - candDist <= 1.8)) {
           cx = candX;
           cy = candY;
           cz = candZ;
@@ -1584,7 +1656,7 @@ export function depenetrateCameraPoint(
     }
 
     // Fallback: push smoothly to the nearest clear exterior face within reasonable push distance (<= 2.4m & <= CAMERA_MAX_DISTANCE),
-    // never teleporting out the far end of a wide building! Include pull-toward-head fallback if trapped between walls.
+    // never teleporting straight overhead (90 deg top-down) or out the far end of a wide building!
     const rawCandidates: Array<{ dist: number; free: boolean; sightClear: boolean; x: number; y: number; z: number }> = [
       { dist: Math.abs(cx - bMinX), free: false, sightClear: false, x: bMinX - 0.04, y: cy, z: cz },
       { dist: Math.abs(bMaxX - cx), free: false, sightClear: false, x: bMaxX + 0.04, y: cy, z: cz },
@@ -1612,13 +1684,12 @@ export function depenetrateCameraPoint(
       const dHead = Math.hypot(c.x - head.x, Math.max(CAMERA_MIN_FLOOR_Y, c.y) - head.y, c.z - head.z);
       return dHead <= CAMERA_MAX_DISTANCE;
     });
-    // Always include pull-toward-head fallbacks so camera NEVER teleports past CAMERA_MAX_DISTANCE
+    // Safe pull-toward-head fallback preserving ray direction (NEVER straight top-down 90 deg overhead!)
     const pullMidX = head.x + (cx - head.x) * 0.45;
     const pullMidY = Math.max(CAMERA_MIN_FLOOR_Y, head.y + (cy - head.y) * 0.45);
     const pullMidZ = head.z + (cz - head.z) * 0.45;
     candidates.push(
       { dist: 2.5, free: false, sightClear: false, x: pullMidX, y: pullMidY, z: pullMidZ },
-      { dist: 2.8, free: false, sightClear: false, x: head.x, y: Math.max(CAMERA_MIN_FLOOR_Y, head.y + 1.45), z: head.z },
     );
     for (const c of candidates) {
       c.y = Math.max(CAMERA_MIN_FLOOR_Y, c.y);
@@ -1658,10 +1729,10 @@ function wrapSignedAngle(angle: number): number {
 }
 
 /**
- * Orbital polar spring-arm damper (eliminates Cartesian corner-cutting through building corners!):
- * - Damps arm distance, pitch, and escape yawOffset smoothly along the active orbit around `head`.
- * - Pull-in reacts fast and clamps immediately on hard structural obstructions (zero wall penetration).
- * - Open-space recovery glides smoothly back to normal distance & yaw with zero reload, bounce, or jitter.
+ * Orbital polar spring-arm damper (eliminates Cartesian corner-cutting, 180-deg front-flips, and 90-deg overhead snaps!):
+ * - Damps arm distance, pitch, and gentle shoulder yawOffset smoothly along the active orbit around `head`.
+ * - Enforces strict zero-penetration through depenetrateCameraPoint without violent 1-frame teleport snaps.
+ * - Open-space recovery glides smoothly back to normal distance & exact camYaw with zero jitter or reload.
  */
 export function stepOrbitalCamera(
   armState: OrbitalCameraArmState,
@@ -1675,17 +1746,13 @@ export function stepOrbitalCamera(
 ): { x: number; y: number; z: number; distance: number; pitch: number; yawOffset: number } {
   const safeDt = Math.max(0.001, Math.min(0.1, dt));
   const pullingIn = target.distance < armState.distance - 0.02;
-  const distLambda = pullingIn ? 20.0 : 5.5;
-  const pitchLambda = target.lifted && target.pitch > armState.pitch ? 18.0 : 8.0;
-  const yawLambda = 9.0;
+  const distLambda = pullingIn ? 18.0 : 5.5;
+  const pitchLambda = target.lifted && target.pitch > armState.pitch ? 14.0 : 7.5;
+  const yawLambda = 8.0;
 
   let nextDist =
     armState.distance + (target.distance - armState.distance) * (1 - Math.exp(-distLambda * safeDt));
-  // Hard invariant: when clamped by a solid obstruction, never lag deeper behind the wall than the safe distance!
-  if (target.clamped && nextDist > target.distance) {
-    nextDist = target.distance;
-  }
-  nextDist = Math.max(0.65, Math.min(CAMERA_MAX_DISTANCE, nextDist));
+  nextDist = Math.max(0.75, Math.min(CAMERA_MAX_DISTANCE, nextDist));
 
   const targetPitch = Math.max(0.14, Math.min(CAMERA_MAX_LIFT_PITCH, target.pitch));
   let nextPitch = Math.max(
@@ -1696,15 +1763,19 @@ export function stepOrbitalCamera(
     ),
   );
 
-  // Derive target's orbital yaw offset (0 on normal orbit ray; non-zero during sideways tight-pinch escape)
+  // Derive target's orbital yaw offset (0 on normal orbit ray; bounded gentle shoulder-slide when pinned flush to a wall)
   const targetHoriz = Math.hypot(target.x - head.x, target.z - head.z);
-  const targetYawOffset =
-    targetHoriz > 0.22
+  const rawTargetYawOffset =
+    targetHoriz > 0.28
       ? wrapSignedAngle(Math.atan2(-(target.x - head.x), -(target.z - head.z)) - camYaw)
       : 0;
+  // Hard invariant: never allow automatic yawOffset to flip 180 deg in front of Raka's face!
+  const targetYawOffset = Math.max(-1.98, Math.min(1.98, rawTargetYawOffset));
   const prevYawOffset = armState.yawOffset ?? 0;
+  const desiredYawDelta = wrapSignedAngle(targetYawOffset - prevYawOffset) * (1 - Math.exp(-yawLambda * safeDt));
+  const maxYawStep = 4.5 * safeDt;
   let nextYawOffset = wrapSignedAngle(
-    prevYawOffset + wrapSignedAngle(targetYawOffset - prevYawOffset) * (1 - Math.exp(-yawLambda * safeDt)),
+    prevYawOffset + Math.max(-maxYawStep, Math.min(maxYawStep, desiredYawDelta)),
   );
 
   let orbitPt = computeOrbitCameraPoint(head, camYaw + nextYawOffset, nextPitch, nextDist);
@@ -1720,7 +1791,7 @@ export function stepOrbitalCamera(
   let actualDist = Math.hypot(safe.x - head.x, safe.y - head.y, safe.z - head.z);
 
   // If pitch damping lagged slightly below a lifted target that already cleared a low hedge/obstacle,
-  // adopt targetPitch immediately (keeping nextDist smoothly damped!) to eliminate 1-frame snag-and-bounce.
+  // adopt targetPitch smoothly to eliminate 1-frame snag-and-bounce.
   if (
     target.lifted &&
     targetPitch > nextPitch + 0.01 &&
@@ -1741,7 +1812,7 @@ export function stepOrbitalCamera(
   }
 
   // Tight-pinch anti-collapse fallback: if swinging yawOffset back toward target clipped a sharp building corner,
-  // first try holding prevYawOffset (gliding smoothly past the corner instead of teleporting 90 degrees across it!).
+  // first try holding prevYawOffset so camera glides smoothly past the corner instead of snapping.
   if (
     actualDist < CAMERA_HARD_MIN_DISTANCE &&
     Math.abs(wrapSignedAngle(nextYawOffset - prevYawOffset)) > 0.01
@@ -1765,61 +1836,46 @@ export function stepOrbitalCamera(
     }
   }
 
-  // If the orbit ray still collapsed below CAMERA_HARD_MIN_DISTANCE while target already found a safe
-  // elevated escape point, move along target's direction capped to smoothly damped distance (or compact shoulder pivot on corner turns).
+  // If still collapsed below CAMERA_HARD_MIN_DISTANCE while target already found a safe shoulder point,
+  // glide to a compact distance along target's direction (never teleporting > 2.2m away from head!)
   if (actualDist < CAMERA_HARD_MIN_DISTANCE && target.distance >= CAMERA_HARD_MIN_DISTANCE) {
     const tdx = target.x - head.x;
     const tdy = target.y - head.y;
     const tdz = target.z - head.z;
     const tLen = Math.max(0.001, Math.hypot(tdx, tdy, tdz));
-    const largeYawPivot = Math.abs(wrapSignedAngle(targetYawOffset - prevYawOffset)) > 0.55;
-    const clampedEscapeDist = largeYawPivot
-      ? Math.min(target.distance, CAMERA_HARD_MIN_DISTANCE + 0.08)
-      : Math.min(target.distance, Math.max(CAMERA_HARD_MIN_DISTANCE, nextDist));
+    const clampedEscapeDist = Math.min(target.distance, CAMERA_HARD_MIN_DISTANCE + 0.12);
     const escScale = clampedEscapeDist / tLen;
-    safe = depenetrateCameraPoint(
-      head,
-      head.x + tdx * escScale,
-      Math.max(CAMERA_MIN_FLOOR_Y, head.y + tdy * escScale),
-      head.z + tdz * escScale,
-      volumes,
-      worldBound,
-      sphereRadius,
-    );
-    actualDist = Math.hypot(safe.x - head.x, safe.y - head.y, safe.z - head.z);
-    if (actualDist < CAMERA_HARD_MIN_DISTANCE) {
-      const scaledX = head.x + tdx * escScale;
-      const scaledY = Math.max(CAMERA_MIN_FLOOR_Y, head.y + tdy * escScale);
-      const scaledZ = head.z + tdz * escScale;
-      if (findPenetratedCameraVolume(scaledX, scaledY, scaledZ, volumes, sphereRadius) === null) {
-        safe = { x: scaledX, y: scaledY, z: scaledZ, clamped: true };
-        actualDist = Math.hypot(safe.x - head.x, safe.y - head.y, safe.z - head.z);
-      } else {
-        safe = depenetrateCameraPoint(head, target.x, target.y, target.z, volumes, worldBound, sphereRadius);
-        actualDist = Math.hypot(safe.x - head.x, safe.y - head.y, safe.z - head.z);
-        if (
-          actualDist < CAMERA_HARD_MIN_DISTANCE &&
-          findPenetratedCameraVolume(target.x, target.y, target.z, volumes, sphereRadius) === null
-        ) {
-          safe = { x: target.x, y: target.y, z: target.z, clamped: true };
-          actualDist = Math.hypot(safe.x - head.x, safe.y - head.y, safe.z - head.z);
-        }
-      }
+    const candX = head.x + tdx * escScale;
+    const candY = Math.max(CAMERA_MIN_FLOOR_Y, head.y + tdy * escScale);
+    const candZ = head.z + tdz * escScale;
+    const escSafe = depenetrateCameraPoint(head, candX, candY, candZ, volumes, worldBound, sphereRadius);
+    const escDist = Math.hypot(escSafe.x - head.x, escSafe.y - head.y, escSafe.z - head.z);
+    if (escDist >= CAMERA_HARD_MIN_DISTANCE) {
+      safe = escSafe;
+      actualDist = escDist;
+    } else if (findPenetratedCameraVolume(target.x, target.y, target.z, volumes, sphereRadius) === null) {
+      safe = { x: target.x, y: target.y, z: target.z, clamped: true };
+      actualDist = Math.hypot(safe.x - head.x, safe.y - head.y, safe.z - head.z);
     }
   }
 
   const finalHoriz = Math.hypot(safe.x - head.x, safe.z - head.z);
   const resolvedYawOffset =
-    finalHoriz > 0.22
-      ? wrapSignedAngle(Math.atan2(-(safe.x - head.x), -(safe.z - head.z)) - camYaw)
+    finalHoriz > 0.28
+      ? Math.max(-1.98, Math.min(1.98, wrapSignedAngle(Math.atan2(-(safe.x - head.x), -(safe.z - head.z)) - camYaw)))
       : nextYawOffset;
+
+  const resolvedPitch = Math.max(
+    0.14,
+    Math.min(CAMERA_MAX_LIFT_PITCH, Math.atan2(Math.max(0.05, safe.y - head.y), Math.max(0.25, finalHoriz))),
+  );
 
   return {
     x: safe.x,
     y: safe.y,
     z: safe.z,
     distance: actualDist,
-    pitch: nextPitch,
+    pitch: resolvedPitch,
     yawOffset: resolvedYawOffset,
   };
 }

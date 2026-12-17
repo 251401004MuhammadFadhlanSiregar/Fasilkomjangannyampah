@@ -201,9 +201,9 @@ export function TopRightUtilityBar({
   return (
     <div
       ref={rootRef}
-      className="fixed top-3 right-3 sm:top-4 sm:right-4 z-[45] flex flex-col items-end gap-2 select-none"
+      className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-[max(0.5rem,env(safe-area-inset-right))] lg:top-4 lg:right-4 z-[45] flex flex-col items-end gap-1.5 lg:gap-2 select-none"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 lg:gap-2">
         <button
           type="button"
           tabIndex={-1}
@@ -214,7 +214,7 @@ export function TopRightUtilityBar({
           aria-label="Pengaturan Audio"
           aria-expanded={open}
           title="Pengaturan Volume Musik & Efek Suara"
-          className={`w-12 h-12 sm:w-11 sm:h-11 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] cursor-pointer transition-colors ${
+          className={`w-9 h-9 lg:w-11 lg:h-11 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] cursor-pointer transition-colors ${
             open
               ? 'bg-[#2F5D3A] text-[#FFFDF5]'
               : 'bg-[#F7F3E9] text-[#1E2420] hover:bg-[#EAE3D2]'
@@ -227,7 +227,7 @@ export function TopRightUtilityBar({
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="w-5 h-5"
+            className="w-4 h-4 lg:w-5 lg:h-5"
             aria-hidden="true"
           >
             <line x1="4" y1="6" x2="20" y2="6" />
@@ -248,7 +248,7 @@ export function TopRightUtilityBar({
           }}
           aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'}
           title={muted ? 'Nyalakan suara' : 'Matikan suara'}
-          className="w-12 h-12 sm:w-11 sm:h-11 bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center text-[#1E2420] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+          className="w-9 h-9 lg:w-11 lg:h-11 bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center text-[#1E2420] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
         >
           {muted ? (
             <svg
@@ -258,7 +258,7 @@ export function TopRightUtilityBar({
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="w-5 h-5"
+              className="w-4 h-4 lg:w-5 lg:h-5"
               aria-hidden="true"
             >
               <path d="M11 5L6 9H2V15H6L11 19V5Z" />
@@ -273,7 +273,7 @@ export function TopRightUtilityBar({
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="w-5 h-5"
+              className="w-4 h-4 lg:w-5 lg:h-5"
               aria-hidden="true"
             >
               <path d="M11 5L6 9H2V15H6L11 19V5Z" />
@@ -294,7 +294,7 @@ export function TopRightUtilityBar({
             }}
             aria-label="Jeda permainan"
             title="Jeda permainan (P / Esc)"
-            className="w-12 h-12 sm:w-11 sm:h-11 bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center text-[#1E2420] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+            className="w-9 h-9 lg:w-11 lg:h-11 bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center text-[#1E2420] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
           >
             <svg
               viewBox="0 0 24 24"
@@ -302,7 +302,7 @@ export function TopRightUtilityBar({
               stroke="currentColor"
               strokeWidth="2.4"
               strokeLinecap="round"
-              className="w-5 h-5"
+              className="w-4 h-4 lg:w-5 lg:h-5"
               aria-hidden="true"
             >
               <path d="M9 5V19" />
@@ -316,7 +316,7 @@ export function TopRightUtilityBar({
         <section
           role="region"
           aria-label="Panel Pengaturan Audio"
-          className="relative w-[272px] sm:w-[292px] max-w-[calc(100vw-24px)] bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] p-4 hard-shadow"
+          className="relative w-[256px] sm:w-[280px] lg:w-[292px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-60px)] overflow-y-auto bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] p-3.5 lg:p-4 hard-shadow"
         >
           <div
             className="tape-strip absolute -top-2.5 right-6 w-14 h-4 rotate-2 pointer-events-none"

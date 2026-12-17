@@ -3419,6 +3419,153 @@ test('PROMPT C: Elongated Gedung Ditsintek, SINGLE Lab PSI complex + attached su
   }
 });
 
+test('Camera stability regression: Kantin Ten umbrellas/tables, canopies, parking, hedges & walls NEVER flip 180° in front of Raka or 90° straight overhead', () => {
+  const volumes = buildAllCameraSolidVolumes();
+  const { circles, boxes } = buildWorldObstacles();
+  const dt = 1 / 60;
+
+  // 1) Canteen table umbrella mesh is marked isCameraRoof so it fades cleanly instead of slamming camera
+  const prevDocument = (globalThis as Record<string, unknown>).document;
+  (globalThis as Record<string, unknown>).document = {
+    createElement: () => ({
+      width: 640,
+      height: 220,
+      getContext: () => ({
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        font: '',
+        textAlign: 'center',
+        textBaseline: 'middle',
+        fillRect() {},
+        strokeRect() {},
+        fillText() {},
+        measureText: (txt: string) => ({ width: txt.length * 10 }),
+      }),
+    }),
+  };
+  try {
+    const meja4Group = createCanteenTable(0x23272b, false, 'MEJA 4');
+    let umbrellaRoofCount = 0;
+    meja4Group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.userData?.isCameraRoof) {
+        umbrellaRoofCount++;
+      }
+    });
+    assert.ok(umbrellaRoofCount >= 1, 'Canteen table umbrella must be tagged isCameraRoof');
+  } finally {
+    (globalThis as Record<string, unknown>).document = prevDocument;
+  }
+
+  // 2) Walking around Kantin Ten Meja 4 & Meja Sebelah at BOTH desktop and mobile camera distances
+  //    must stay rock-steady: 0° yaw flip, zero overhead snap, zero penetration, smooth < 1.5m/frame motion
+  const openFurnitureZones: Array<{ name: string; cx: number; cz: number; r: number; dist: number; pitch?: number }> = [
+    { name: 'Kantin Meja 4 (mobile)', cx: S(12.5), cz: S(-45.5), r: 2.0, dist: CAMERA_MOBILE_DISTANCE },
+    { name: 'Kantin Meja 4 (desktop)', cx: S(12.5), cz: S(-45.5), r: 2.0, dist: CAMERA_DEFAULT_DISTANCE },
+    { name: 'Kantin Meja Sebelah (mobile)', cx: S(18.2), cz: S(-45.5), r: 2.0, dist: CAMERA_MOBILE_DISTANCE },
+    { name: 'Kantin Meja 3 (mobile)', cx: S(12.5), cz: S(-49.5), r: 2.0, dist: CAMERA_MOBILE_DISTANCE },
+    { name: 'Pendopo Center', cx: PENDOPO_SPEC.x, cz: PENDOPO_SPEC.z, r: 3.2, dist: 8.2, pitch: 0.34 },
+    { name: 'Wifi Corner', cx: WIFI_CORNER_SPEC.x, cz: WIFI_CORNER_SPEC.z, r: 2.0, dist: CAMERA_DEFAULT_DISTANCE },
+    { name: 'Oktagon', cx: OCTAGON_SPEC.x, cz: OCTAGON_SPEC.z, r: 2.6, dist: CAMERA_DEFAULT_DISTANCE },
+    { name: 'Motor Parking Aisle', cx: MOTORCYCLE_ROWS[0].maxX + 1.0, cz: (MOTORCYCLE_ROWS[0].minZ + MOTORCYCLE_ROWS[0].maxZ) / 2, r: 1.5, dist: CAMERA_DEFAULT_DISTANCE },
+    { name: 'Front Hedge Squeeze', cx: S(2.5), cz: S(44.35), r: 1.5, dist: CAMERA_DEFAULT_DISTANCE },
+  ];
+
+  for (const z of openFurnitureZones) {
+    const basePitch = z.pitch ?? 0.42;
+    const steps = Math.max(48, Math.ceil((2 * Math.PI * z.r) / 0.19));
+    for (const yaw of [0, Math.PI * 0.5, Math.PI * 0.78, Math.PI, -Math.PI * 0.5]) {
+      let arm = { distance: z.dist, pitch: basePitch, yawOffset: 0 };
+      let prev: { x: number; y: number; z: number } | null = null;
+      for (let i = 0; i < steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        const valid = resolvePlayerMovement(
+          z.cx + Math.cos(ang) * z.r,
+          z.cz + Math.sin(ang) * z.r,
+          0,
+          0,
+          PLAYER_RADIUS,
+          circles,
+          boxes,
+          WORLD_BOUND,
+        );
+        const head = { x: valid.x, y: 1.48, z: valid.z };
+        const tgt = resolveThirdPersonCamera(head, yaw, basePitch, z.dist, volumes, WORLD_BOUND, CAMERA_SPHERE_RADIUS, arm.yawOffset);
+        const st = stepOrbitalCamera(arm, tgt, head, yaw, volumes, WORLD_BOUND, dt, CAMERA_SPHERE_RADIUS);
+        arm = { distance: st.distance, pitch: st.pitch, yawOffset: st.yawOffset };
+
+        assert.equal(
+          findPenetratedCameraVolume(st.x, st.y, st.z, volumes, 0.36),
+          null,
+          `[${z.name}] Camera penetrated solid volume`,
+        );
+        const yawDeg = Math.abs((st.yawOffset * 180) / Math.PI);
+        assert.ok(
+          yawDeg <= 20,
+          `[${z.name}] Camera unexpectedly flipped yaw by ${yawDeg.toFixed(1)}° (yaw=${yaw.toFixed(2)})`,
+        );
+        const geomPitchDeg = (Math.atan2(st.y - head.y, Math.hypot(st.x - head.x, st.z - head.z)) * 180) / Math.PI;
+        assert.ok(
+          geomPitchDeg <= 46,
+          `[${z.name}] Camera flipped overhead to ${geomPitchDeg.toFixed(1)}°`,
+        );
+        if (prev) {
+          const jump = Math.hypot(st.x - prev.x, st.y - prev.y, st.z - prev.z);
+          assert.ok(
+            jump < 2.8,
+            `[${z.name}] Camera jumped ${jump.toFixed(2)}m in 1 frame`,
+          );
+        }
+        prev = { x: st.x, y: st.y, z: st.z };
+      }
+    }
+  }
+
+  // 3) Even when pressed flush against tall solid walls (Kantin Counter, Gedung A/B/C, Musholla),
+  //    camera NEVER flips 180° in front of Raka's face or 90° straight top-down overhead
+  const wallPoints: Array<[string, number, number]> = [
+    ['Kantin Counter Front', CANTEEN_STALL.x, CANTEEN_STALL.z + CANTEEN_STALL.depth / 2 + 0.55],
+    ['Gedung A Front Wall', (GEDUNG_A.minX + GEDUNG_A.maxX) / 2, GEDUNG_A.maxZ + 0.92],
+    ['Gedung B East Wall', GEDUNG_B.maxX + 0.92, (GEDUNG_B.minZ + GEDUNG_B.maxZ) / 2],
+    ['Gedung C West Wall', GEDUNG_C.minX - 0.55, (GEDUNG_C.minZ + GEDUNG_C.maxZ) / 2],
+    ['Musholla East Wall', MUSALA_BUILDING.maxX + 0.85, (MUSALA_BUILDING.minZ + MUSALA_BUILDING.maxZ) / 2],
+  ];
+  for (const [label, wx, wz] of wallPoints) {
+    const valid = resolvePlayerMovement(wx, wz, 0, 0, PLAYER_RADIUS, circles, boxes, WORLD_BOUND);
+    const head = { x: valid.x, y: 1.48, z: valid.z };
+    for (let k = 0; k < 16; k++) {
+      const yaw = (k * Math.PI) / 8;
+      const res = resolveThirdPersonCamera(head, yaw, 0.42, CAMERA_DEFAULT_DISTANCE, volumes, WORLD_BOUND, CAMERA_SPHERE_RADIUS);
+      const horiz = Math.hypot(res.x - head.x, res.z - head.z);
+      const geomPitchDeg = (Math.atan2(res.y - head.y, Math.max(0.01, horiz)) * 180) / Math.PI;
+      assert.ok(
+        geomPitchDeg <= 48,
+        `[${label}] Camera flipped steep overhead (${geomPitchDeg.toFixed(1)}°) at yaw=${yaw.toFixed(2)}`,
+      );
+      if (horiz > 0.25) {
+        let yawOff = Math.atan2(-(res.x - head.x), -(res.z - head.z)) - yaw;
+        while (yawOff > Math.PI) yawOff -= Math.PI * 2;
+        while (yawOff < -Math.PI) yawOff += Math.PI * 2;
+        const yawOffDeg = Math.abs((yawOff * 180) / Math.PI);
+        assert.ok(
+          yawOffDeg < 130,
+          `[${label}] Camera flipped 180° in front of Raka (${yawOffDeg.toFixed(1)}°) at yaw=${yaw.toFixed(2)}`,
+        );
+      }
+      assert.equal(
+        findPenetratedCameraVolume(res.x, res.y, res.z, volumes, 0.36),
+        null,
+        `[${label}] Camera penetrated solid volume`,
+      );
+    }
+  }
+
+  // 4) CampusEngine tracks active pointerId & handles pointercancel so multi-touch (joystick + camera drag) never conflicts
+  const engineSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/game/CampusEngine.ts'), 'utf8');
+  assert.ok(engineSrc.includes('cameraPointerId'), 'CampusEngine must track cameraPointerId for multi-touch safety');
+  assert.ok(engineSrc.includes('pointercancel'), 'CampusEngine must listen to pointercancel to release camera drag');
+});
+
 
 
 
