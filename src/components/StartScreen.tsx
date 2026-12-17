@@ -18,6 +18,26 @@ const SURVEY_OPTIONS: Array<{ value: Exclude<SurveyAnswer, null>; label: string 
   { value: 'belum', label: 'Belum terbiasa' },
 ];
 
+/** Ikon orang sederhana, digambar sejalan dengan gaya garis tebal game. */
+function PersonIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="7.5" r="3.5" />
+      <path d="M4.5 20.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />
+    </svg>
+  );
+}
+
 export function StartScreen({
   preSurvey,
   onChangePreSurvey,
@@ -39,8 +59,25 @@ export function StartScreen({
           aria-hidden="true"
         />
 
-        <div className="inline-block border-2 border-[#B4552D] text-[#B4552D] px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.14em] -rotate-2 sm:-rotate-3 mb-2.5 sm:mb-3">
-          Social Project &bull; Etika Profesi
+        <div className="flex items-start justify-between gap-2 mb-2.5 sm:mb-3">
+          <div className="inline-block border-2 border-[#B4552D] text-[#B4552D] px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.14em] -rotate-2 sm:-rotate-3">
+            Social Project &bull; Etika Profesi
+          </div>
+
+          {backendEnabled && onOpenAccount && (
+            <button
+              type="button"
+              data-account-button="true"
+              aria-label={isSignedIn ? 'Buka akun saya' : 'Masuk atau daftar akun'}
+              onClick={() => onOpenAccount(isSignedIn ? 'profile' : 'auth')}
+              className="shrink-0 inline-flex items-center gap-1.5 min-h-9 px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold bg-[#2F5D3A] text-[#FFFDF5] border-2 border-[#1E2420] rounded-[3px] hard-shadow hover:bg-[#23472C] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer max-w-[55%]"
+            >
+              <PersonIcon />
+              <span className="truncate">
+                {isSignedIn ? accountLabel ?? 'Profil' : 'Masuk'}
+              </span>
+            </button>
+          )}
         </div>
 
         <h1 className="font-hand text-4xl sm:text-6xl font-bold text-[#1E2420] leading-[0.95] tracking-tight">
@@ -84,13 +121,6 @@ export function StartScreen({
         {backendEnabled && onOpenAccount && (
           <div className="mt-4 pt-3.5 border-t-2 border-dashed border-[#C8BC9D]">
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onOpenAccount(isSignedIn ? 'profile' : 'auth')}
-                className="min-h-8 px-2.5 py-1 text-[11px] sm:text-xs font-bold bg-[#FFFDF5] text-[#1E2420] border-2 border-[#1E2420] rounded-[3px] hover:bg-[#EAE3D2] active:translate-x-[1px] active:translate-y-[1px] transition-transform cursor-pointer"
-              >
-                {isSignedIn ? accountLabel ?? 'Profil' : 'Masuk'}
-              </button>
               <button
                 type="button"
                 onClick={() => onOpenAccount('history')}
