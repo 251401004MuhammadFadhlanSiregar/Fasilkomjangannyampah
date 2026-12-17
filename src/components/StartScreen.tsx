@@ -156,6 +156,13 @@ export function StartScreen({
             Mulai Cerita
           </button>
         </div>
+
+        {backendEnabled && onOpenAccount && (
+          <p className="mt-2.5 text-[11px] sm:text-xs leading-relaxed text-[#7D857F] text-center sm:text-left">
+            Bisa langsung main sebagai tamu tanpa akun. Masuk hanya perlu kalau
+            mau menyimpan skor, riwayat, dan ikut papan peringkat.
+          </p>
+        )}
       </main>
     </div>
   );

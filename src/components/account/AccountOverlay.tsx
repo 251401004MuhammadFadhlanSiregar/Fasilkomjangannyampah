@@ -69,14 +69,18 @@ export function AccountOverlay({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, []);
 
-  const showTabs = Boolean(user) && !publicId;
+  // Tab bar tampil saat sudah masuk, dan juga saat tamu membuka Peringkat
+  // supaya tamu bisa pindah ke tab Masuk tanpa kehilangan papan peringkat.
+  const showTabs = !publicId && (Boolean(user) || tab === 'leaderboard');
   const isAdmin = profile?.role === 'admin';
 
   const title = publicId
     ? 'Profil Pemain'
     : user
       ? 'Akun Kamu'
-      : 'Masuk';
+      : tab === 'leaderboard'
+        ? 'Papan Peringkat'
+        : 'Masuk';
 
   return (
     <div
@@ -174,14 +178,40 @@ export function AccountOverlay({
           ) : loading ? (
             <Spinner label="Memuat akun…" />
           ) : !user ? (
-            <AuthForm
-              note={
-                view !== 'auth'
-                  ? 'Masuk dulu untuk membuka riwayat dan profil kamu.'
-                  : undefined
-              }
-              onSignedIn={() => setTab('profile')}
-            />
+            tab === 'leaderboard' ? (
+              <div className="space-y-4">
+                <LeaderboardPanel
+                  onOpenProfile={(id) => {
+                    setPublicId(id);
+                    onOpenPublicProfile?.(id);
+                  }}
+                />
+                <div className="border-2 border-dashed border-[#C8BC9D] rounded-[3px] bg-[#FFFDF5] px-3.5 py-3">
+                  <p className="text-xs leading-relaxed text-[#525B54]">
+                    Papan peringkat bisa dilihat tanpa akun. Kamu juga bisa
+                    langsung memainkan gamenya sebagai tamu — masuk hanya
+                    diperlukan untuk menyimpan skor, membuka riwayat, dan ikut
+                    tampil di peringkat.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab('profile')}
+                    className="mt-2.5 min-h-9 px-3 py-1.5 bg-[#2F5D3A] text-[#FFFDF5] border-2 border-[#1E2420] rounded-[3px] text-xs font-bold hover:bg-[#23472C] cursor-pointer"
+                  >
+                    Masuk / Daftar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <AuthForm
+                note={
+                  view !== 'auth'
+                    ? 'Masuk dulu untuk membuka riwayat dan profil kamu.'
+                    : undefined
+                }
+                onSignedIn={() => setTab('profile')}
+              />
+            )
           ) : tab === 'history' ? (
             <HistoryPanel />
           ) : tab === 'leaderboard' ? (
