@@ -12,6 +12,17 @@ import {
   DITCH_WATER_FLOW_SPEED,
   DITCH_WATER_TILE_WORLD_LENGTH,
 } from './rules';
+import {
+  applyFoliageRealismShader,
+  createArchitecturalGlassMaterial,
+  createDisplacedRockGeometry,
+  createOrganicCanopyGeometry,
+  createPbrStandardMaterial,
+  createRealisticDoorPanelMaterial,
+  createRealisticFoliageMaterial,
+  createRealisticPondWaterMaterial,
+  getPbrTextureSet,
+} from './pbrMaterials';
 
 // Exact Fasilkom-TI USU Material Palette
 export const PALETTE = {
@@ -511,37 +522,60 @@ export function createFasilkomEntrySignWall(
 ): THREE.Group {
   const group = new THREE.Group();
   group.userData.isOccludingBuilding = true;
-  const brickTex = createBrickTexture(anisotropy);
   const signTex = createFasilkomWallTexture(anisotropy);
 
-  const plinthMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.charcoal,
-    roughness: 0.85,
+  const plinthMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 4,
+    repeatY: 1,
+    normalScale: 1.15,
+    anisotropy,
+    weatheringHeight: 0.8,
   });
-  const brickMat = new THREE.MeshStandardMaterial({
-    map: brickTex,
-    roughness: 0.88,
+  const brickMat = createPbrStandardMaterial({
+    kind: 'redBrick',
+    repeatX: 5,
+    repeatY: 1.8,
+    normalScale: 1.45,
+    anisotropy,
+    weatheringHeight: 0.9,
   });
   const frontMat = new THREE.MeshStandardMaterial({
     map: signTex,
-    roughness: 0.72,
+    normalMap: getPbrTextureSet('redBrick', anisotropy).normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.68,
   });
-  const roofMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.pendopoRoof,
-    roughness: 0.78,
+  const roofMat = createPbrStandardMaterial({
+    kind: 'terracottaRoof',
+    repeatX: 6,
+    repeatY: 1.4,
+    normalScale: 1.5,
+    anisotropy,
   });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.white,
-    roughness: 0.65,
+  const trimMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    repeatX: 2,
+    repeatY: 1,
+    normalScale: 0.8,
+    anisotropy,
   });
 
-  const concreteFootMat = new THREE.MeshStandardMaterial({
-    color: 0x9aa0a4,
-    roughness: 0.86,
+  const concreteFootMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xaab0b4,
+    repeatX: 6,
+    repeatY: 1,
+    normalScale: 1.1,
+    anisotropy,
   });
-  const concreteCapMat = new THREE.MeshStandardMaterial({
-    color: 0xb6bcbf,
-    roughness: 0.78,
+  const concreteCapMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xc2c8cb,
+    repeatX: 6,
+    repeatY: 1,
+    normalScale: 0.9,
+    anisotropy,
   });
 
   // Continuous concrete foundation slab behind the parit (embedded to Y=-0.04)
@@ -747,33 +781,43 @@ export function createGedungAB(
   const cz = (rect.minZ + rect.maxZ) / 2;
   group.position.set(cx, 0, cz);
 
-  const creamMat = new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.78 });
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.65 });
-  const charcoalMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x30353a, roughness: 0.8 });
-  const glassBlueMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.68,
-    metalness: 0.0,
-    envMapIntensity: 0.16,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
+  const creamMat = createPbrStandardMaterial({
+    kind: 'stuccoCream',
+    repeatX: 4,
+    repeatY: 3,
+    normalScale: 1.05,
+    anisotropy,
+    weatheringHeight: 1.35,
   });
-  const doorBlueMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.78,
-    metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
+  const whiteMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 0.9,
+    anisotropy,
+    weatheringHeight: 1.15,
   });
-  const darkWinMat = new THREE.MeshStandardMaterial({
-    color: 0x1d2329,
-    roughness: 0.25,
-    metalness: 0.2,
+  const charcoalMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 1.15,
+    anisotropy,
+    weatheringHeight: 1.05,
   });
+  const roofMat = createPbrStandardMaterial({
+    kind: 'darkRoofMetal',
+    repeatX: 5,
+    repeatY: 5,
+    normalScale: 1.25,
+    metalness: 0.22,
+    anisotropy,
+  });
+  // Reflective architectural blue curtain-wall strips (non-door glass)
+  const glassBlueMat = createArchitecturalGlassMaterial(0x7cb8de, anisotropy, 1, 3);
+  // Opaque matte architectural frosted-blue lobby door (Test 32 compliant: metalness=0, roughness>=0.72)
+  const doorBlueMat = createRealisticDoorPanelMaterial(anisotropy);
+  const darkWinMat = createArchitecturalGlassMaterial(0x46637a, anisotropy, 2, 1);
 
   const groundH = 4.6;
   const floorH = 4.2;
@@ -1037,27 +1081,43 @@ export function createGedungCE(
   const cz = (rect.minZ + rect.maxZ) / 2;
   group.position.set(cx, 0, cz);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.72 });
-  const lightGreyMat = new THREE.MeshStandardMaterial({ color: 0xd8dcde, roughness: 0.78 });
-  const charcoalMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.7 });
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x26323d, roughness: 0.25, metalness: 0.2 });
-  const blueMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.72,
-    metalness: 0.0,
-    envMapIntensity: 0.14,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
+  const whiteMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    repeatX: 4,
+    repeatY: 3,
+    normalScale: 1.0,
+    anisotropy,
+    weatheringHeight: 1.25,
   });
-  const doorWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x7b5638,
-    roughness: 0.8,
+  const lightGreyMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    color: 0xd8dcde,
+    repeatX: 4,
+    repeatY: 2,
+    normalScale: 1.05,
+    anisotropy,
+    weatheringHeight: 1.0,
+  });
+  const charcoalMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 1.15,
+    anisotropy,
+    weatheringHeight: 0.9,
+  });
+  const winMat = createArchitecturalGlassMaterial(0x4b6980, anisotropy, 2, 1);
+  const blueMat = createArchitecturalGlassMaterial(0x7ab6dc, anisotropy, 1, 3);
+  const doorWoodMat = createPbrStandardMaterial({
+    kind: 'darkWood',
+    color: 0xdfb996,
+    repeatX: 1,
+    repeatY: 1.6,
+    normalScale: 1.15,
+    roughness: 0.82,
     metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
+    envMapIntensity: 0.25,
+    anisotropy,
   });
 
   const floorH = 4.2;
@@ -1286,17 +1346,39 @@ export function createGedungDWithClassroom(
   const group = new THREE.Group();
   const deskGroups = new Map<string, THREE.Group>();
 
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.72 });
-  const lightGreyMat = new THREE.MeshStandardMaterial({ color: 0xd8dcde, roughness: 0.78 });
-  const silverFrameMat = new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.42, metalness: 0.35 });
-  const charcoalMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.68 });
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x26323d, roughness: 0.25, metalness: 0.2 });
-  const frostedGlassMat = new THREE.MeshStandardMaterial({
+  const whiteMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    repeatX: 4,
+    repeatY: 3,
+    normalScale: 1.0,
+    anisotropy,
+    weatheringHeight: 1.2,
+  });
+  const lightGreyMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    color: 0xd8dcde,
+    repeatX: 4,
+    repeatY: 2,
+    normalScale: 1.0,
+    anisotropy,
+  });
+  const silverFrameMat = new THREE.MeshStandardMaterial({ color: 0xa4acb2, roughness: 0.34, metalness: 0.65 });
+  const charcoalMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 1.15,
+    anisotropy,
+  });
+  const winMat = createArchitecturalGlassMaterial(0x4b6980, anisotropy, 2, 1);
+  const frostedGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0xdce8ee,
-    roughness: 0.35,
-    metalness: 0.06,
+    roughness: 0.24,
+    metalness: 0.05,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.18,
     transparent: true,
-    opacity: 0.54,
+    opacity: 0.56,
     depthWrite: false,
   });
 
@@ -1597,11 +1679,48 @@ export function createPendopo(
   const group = new THREE.Group();
   group.position.set(spec.x, 0, spec.z);
 
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.65 });
-  const pillarMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.62 });
-  const roofBeamMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.68 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.pendopoRoof, roughness: 0.78 });
-  const benchWood = new THREE.MeshStandardMaterial({ color: PALETTE.warmWood, roughness: 0.75 });
+  const floorMat = createPbrStandardMaterial({
+    kind: 'checkerPlaza',
+    color: 0xf4f0e4,
+    repeatX: 4,
+    repeatY: 4,
+    normalScale: 0.75,
+    roughness: 0.72,
+    anisotropy,
+  });
+  const pillarMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 2,
+    repeatY: 3,
+    normalScale: 1.05,
+    roughness: 0.78,
+    metalness: 0.12,
+    anisotropy,
+    weatheringHeight: 0.85,
+  });
+  const roofBeamMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 4,
+    repeatY: 1,
+    normalScale: 1.0,
+    roughness: 0.72,
+    metalness: 0.18,
+    anisotropy,
+  });
+  const roofMat = createPbrStandardMaterial({
+    kind: 'terracottaRoof',
+    repeatX: 6,
+    repeatY: 3,
+    normalScale: 1.6,
+    anisotropy,
+  });
+  const benchWood = createPbrStandardMaterial({
+    kind: 'warmWood',
+    repeatX: 3,
+    repeatY: 1,
+    normalScale: 1.25,
+    anisotropy,
+  });
 
   // Low ceramic tile floor slab (100% walkable!)
   const floor = new THREE.Mesh(new THREE.BoxGeometry(spec.width, 0.14, spec.depth), floorMat);
@@ -1735,9 +1854,26 @@ export function createTieredPodium(
   const cz = (spec.minZ + spec.maxZ) / 2;
   group.position.set(cx, 0, cz);
 
-  const riserMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.78 });
-  const seatTopMat = new THREE.MeshStandardMaterial({ color: 0xd6d9db, roughness: 0.72 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.68 });
+  const riserMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    repeatX: 4,
+    repeatY: 1,
+    normalScale: 0.9,
+    weatheringHeight: 0.75,
+  });
+  const seatTopMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xd8dce0,
+    repeatX: 4,
+    repeatY: 2,
+    normalScale: 0.85,
+  });
+  const trimMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 3,
+    repeatY: 1,
+    normalScale: 1.0,
+  });
 
   const tiers = [
     { zOff: -d * 0.34, depth: d * 0.33, height: 0.54 },
@@ -1765,6 +1901,7 @@ export function createTieredPodium(
     const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.9, d + 0.16), trimMat);
     cheek.position.set(sx, 0.95, 0);
     cheek.castShadow = castShadow;
+    cheek.receiveShadow = true;
     group.add(cheek);
   });
 
@@ -1780,42 +1917,108 @@ export function createGiantBanyanTree(
   const group = new THREE.Group();
   group.position.set(spec.x, 0, spec.z);
 
-  const barkMat = new THREE.MeshStandardMaterial({ color: 0x564234, roughness: 0.94 });
-  const rootMat = new THREE.MeshStandardMaterial({ color: 0x67503e, roughness: 0.92 });
-  const rootDarkMat = new THREE.MeshStandardMaterial({ color: 0x4b382b, roughness: 0.95 });
-  const foliageDark = new THREE.MeshStandardMaterial({ color: 0x2c5728, roughness: 0.86 });
-  const foliageMid = new THREE.MeshStandardMaterial({ color: PALETTE.hedgeGreen, roughness: 0.84 });
-  const curbMat = new THREE.MeshStandardMaterial({ color: 0x7a7d78, roughness: 0.88 });
-  const benchSlatMat = new THREE.MeshStandardMaterial({ color: 0x453b34, roughness: 0.72 });
-  const benchFrameMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.65 });
+  const barkMat = createPbrStandardMaterial({
+    kind: 'barkBanyan',
+    color: 0xd4c2b0,
+    repeatX: 3,
+    repeatY: 4,
+    normalScale: 2.1,
+    roughness: 0.96,
+  });
+  const rootMat = createPbrStandardMaterial({
+    kind: 'barkBanyan',
+    color: 0xe2ceb8,
+    repeatX: 1.5,
+    repeatY: 5,
+    normalScale: 1.85,
+    roughness: 0.94,
+  });
+  const rootDarkMat = createPbrStandardMaterial({
+    kind: 'barkBanyan',
+    color: 0xb29a85,
+    repeatX: 1.5,
+    repeatY: 5,
+    normalScale: 1.95,
+    roughness: 0.96,
+  });
+  const foliageDark = createRealisticFoliageMaterial(0x285626, 4, {
+    swayAmp: 0.068,
+    swayFreq: 1.25,
+    sssStrength: 0.38,
+    repeat: 3.4,
+  });
+  const foliageMid = createRealisticFoliageMaterial(0x3b6e33, 4, {
+    swayAmp: 0.082,
+    swayFreq: 1.38,
+    sssStrength: 0.46,
+    repeat: 3.2,
+  });
+  const foliageSun = createRealisticFoliageMaterial(0x4e853c, 4, {
+    swayAmp: 0.095,
+    swayFreq: 1.48,
+    sssStrength: 0.54,
+    repeat: 3.0,
+  });
+  const curbMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0x9aa09a,
+    repeatX: 8,
+    repeatY: 1,
+    normalScale: 1.35,
+    roughness: 0.92,
+  });
+  const benchSlatMat = createPbrStandardMaterial({
+    kind: 'darkWood',
+    color: 0xd4bfa8,
+    repeatX: 10,
+    repeatY: 1.5,
+    normalScale: 1.3,
+    roughness: 0.82,
+  });
+  const benchFrameMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 1,
+    repeatY: 1,
+    roughness: 0.48,
+    metalness: 0.52,
+  });
 
   // Ground shadow disc
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(17.5, 17.5),
+    new THREE.PlaneGeometry(18.2, 18.2),
     new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.03;
+  shadow.userData.noGtao = true;
   group.add(shadow);
 
   // Circular low planter curb + continuous slatted circular bench (HUMAN seat height 0.48m!) + slim backrest ring
   const benchR = spec.benchRadius;
   const curb = new THREE.Mesh(
-    new THREE.CylinderGeometry(benchR - 0.34, benchR - 0.24, 0.34, 28),
+    new THREE.CylinderGeometry(benchR - 0.34, benchR - 0.24, 0.34, 36),
     curbMat,
   );
   curb.position.y = 0.17;
   curb.receiveShadow = true;
+  curb.castShadow = castShadow;
   const soilBed = new THREE.Mesh(
-    new THREE.CylinderGeometry(benchR - 0.46, benchR - 0.46, 0.38, 20),
-    new THREE.MeshStandardMaterial({ color: 0x423326, roughness: 0.96 }),
+    new THREE.CylinderGeometry(benchR - 0.46, benchR - 0.46, 0.38, 28),
+    createPbrStandardMaterial({
+      kind: 'soilMulch',
+      repeatX: 4,
+      repeatY: 4,
+      normalScale: 1.8,
+      roughness: 0.98,
+    }),
   );
   soilBed.position.y = 0.19;
+  soilBed.receiveShadow = true;
   group.add(curb, soilBed);
 
-  // Continuous circular slatted dark seat ring (y = 0.48m human seat height) + inner backrest ring
+  // Continuous circular slatted dark wood seat ring (y = 0.48m human seat height) + inner backrest ring
   const seatOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(benchR + 0.22, benchR + 0.22, 0.08, 28, 1, false),
+    new THREE.CylinderGeometry(benchR + 0.22, benchR + 0.22, 0.08, 36, 1, false),
     benchSlatMat,
   );
   seatOuter.position.y = 0.48;
@@ -1823,11 +2026,12 @@ export function createGiantBanyanTree(
   seatOuter.receiveShadow = true;
 
   const backrestRing = new THREE.Mesh(
-    new THREE.TorusGeometry(benchR - 0.38, 0.06, 8, 28),
+    new THREE.TorusGeometry(benchR - 0.38, 0.06, 10, 36),
     benchSlatMat,
   );
   backrestRing.rotation.x = Math.PI / 2;
   backrestRing.position.y = 0.8;
+  backrestRing.castShadow = castShadow;
 
   const legGeo = new THREE.BoxGeometry(0.08, 0.48, 0.08);
   const backPostGeo = new THREE.BoxGeometry(0.055, 0.44, 0.055);
@@ -1835,16 +2039,31 @@ export function createGiantBanyanTree(
     const a = (i / 18) * Math.PI * 2;
     const leg = new THREE.Mesh(legGeo, benchFrameMat);
     leg.position.set(Math.cos(a) * (benchR + 0.04), 0.24, Math.sin(a) * (benchR + 0.04));
+    leg.castShadow = castShadow;
     const backPost = new THREE.Mesh(backPostGeo, benchFrameMat);
     backPost.position.set(Math.cos(a) * (benchR - 0.38), 0.64, Math.sin(a) * (benchR - 0.38));
     group.add(leg, backPost);
   }
   group.add(seatOuter, backrestRing);
 
-  // MASSIVE interwoven root-column trunk core proportional to the scaled plaza
-  const trunkCore = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.25, 7.6, 12), barkMat);
+  // MASSIVE organically furrowed interwoven root-column trunk core proportional to the scaled plaza
+  const trunkGeo = new THREE.CylinderGeometry(1.75, 2.35, 7.6, 18, 6);
+  const tkPos = trunkGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < tkPos.count; i++) {
+    const x = tkPos.getX(i);
+    const y = tkPos.getY(i);
+    const z = tkPos.getZ(i);
+    const ang = Math.atan2(z, x);
+    const hNorm = (y + 3.8) / 7.6;
+    const ribWave = 1.0 + Math.sin(ang * 7.0 + hNorm * 2.4) * 0.1 + Math.cos(ang * 13.0 - hNorm * 3.1) * 0.045;
+    const flare = hNorm < 0.25 ? 1.0 + (0.25 - hNorm) * 0.45 : 1.0;
+    tkPos.setXYZ(i, x * ribWave * flare, y, z * ribWave * flare);
+  }
+  trunkGeo.computeVertexNormals();
+  const trunkCore = new THREE.Mesh(trunkGeo, barkMat);
   trunkCore.position.y = 3.85;
   trunkCore.castShadow = castShadow;
+  trunkCore.receiveShadow = true;
   group.add(trunkCore);
 
   // 14 thick gnarled vertical & buttress bark ribs fused around the massive trunk
@@ -1852,20 +2071,21 @@ export function createGiantBanyanTree(
     const a = (i / 14) * Math.PI * 2;
     const rad = 1.68 + (i % 2) * 0.32;
     const rib = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.4, 7.3, 6),
+      new THREE.CylinderGeometry(0.22, 0.42, 7.3, 8),
       i % 2 === 0 ? barkMat : rootDarkMat,
     );
     rib.position.set(Math.cos(a) * rad, 3.7, Math.sin(a) * rad);
     rib.rotation.z = Math.cos(a) * 0.08;
     rib.rotation.x = -Math.sin(a) * 0.08;
     rib.castShadow = castShadow;
+    rib.receiveShadow = true;
     group.add(rib);
   }
 
   // Spreading horizontal banyan limbs radiating out under the high canopy
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.18;
-    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 5.4, 6), barkMat);
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 5.4, 8), barkMat);
     limb.position.set(Math.cos(a) * 2.9, 7.6, Math.sin(a) * 2.9);
     limb.rotation.z = -Math.cos(a) * 1.18;
     limb.rotation.x = Math.sin(a) * 1.18;
@@ -1882,7 +2102,7 @@ export function createGiantBanyanTree(
     const rootLen = topY - bottomY;
     const thick = i % 3 === 0 ? 0.1 : 0.065;
     const root = new THREE.Mesh(
-      new THREE.CylinderGeometry(thick * 0.72, thick, rootLen, 5),
+      new THREE.CylinderGeometry(thick * 0.72, thick, rootLen, 6),
       i % 2 === 0 ? rootMat : rootDarkMat,
     );
     const slant = 0.09 + (i % 3) * 0.04;
@@ -1893,8 +2113,14 @@ export function createGiantBanyanTree(
     group.add(root);
   }
 
-  // Outer curtain of free-hanging aerial roots cascading down from canopy limbs
-  const vineLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b6e34, roughness: 0.85 });
+  // Outer curtain of free-hanging aerial roots cascading down from canopy limbs + organic vine leaf tufts
+  const vineLeafMat = createRealisticFoliageMaterial(0x3a6e33, 4, {
+    swayAmp: 0.11,
+    swayFreq: 1.75,
+    sssStrength: 0.48,
+    repeat: 1.8,
+  });
+  const vineTuftGeo = createOrganicCanopyGeometry(0.42, 1, 88, 0.22);
   for (let i = 0; i < 32; i++) {
     const a = (i / 32) * Math.PI * 2 + (i % 4) * 0.07;
     const isOuterTendril = i % 3 === 2;
@@ -1904,7 +2130,7 @@ export function createGiantBanyanTree(
     const rootLen = topY - bottomY;
     const thick = isOuterTendril ? 0.04 : 0.06 + (i % 2) * 0.025;
     const root = new THREE.Mesh(
-      new THREE.CylinderGeometry(thick * 0.65, thick, rootLen, 5),
+      new THREE.CylinderGeometry(thick * 0.65, thick, rootLen, 6),
       i % 2 === 0 ? rootMat : rootDarkMat,
     );
     const slant = isOuterTendril ? 0.04 : 0.13;
@@ -1914,96 +2140,214 @@ export function createGiantBanyanTree(
     group.add(root);
 
     if (i % 4 === 0) {
-      const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), vineLeafMat);
-      tuft.scale.set(0.85, 1.5, 0.85);
+      const tuft = new THREE.Mesh(vineTuftGeo, vineLeafMat);
+      tuft.scale.set(0.85, 1.45, 0.85);
       tuft.position.set(Math.cos(a) * (rad + 0.16), topY - 1.55 - (i % 3) * 0.35, Math.sin(a) * (rad + 0.16));
       group.add(tuft);
     }
   }
 
-  // Broad lush spreading banyan canopy (elevated high y=8.4..12.2m, tagged camera roof!)
-  const clusters: Array<[number, number, number, number, boolean]> = [
-    [0, 10.2, 0, 4.9, false],
-    [-4.2, 8.6, 2.0, 3.6, true],
-    [4.2, 8.7, 1.9, 3.5, false],
-    [-3.6, 8.7, -3.1, 3.6, false],
-    [3.7, 8.4, -3.2, 3.45, true],
-    [0.2, 8.3, 4.3, 3.4, true],
-    [-0.3, 8.4, -4.4, 3.4, false],
-    [0, 12.0, 0.3, 3.4, true],
+  // Broad lush spreading banyan canopy — organically displaced multi-lobe clusters (elevated high y=8.3..12.4m, tagged camera roof!)
+  const clusters: Array<[number, number, number, number, number]> = [
+    [0, 10.2, 0, 4.9, 1],
+    [-4.2, 8.6, 2.0, 3.6, 0],
+    [4.2, 8.7, 1.9, 3.5, 1],
+    [-3.6, 8.7, -3.1, 3.6, 1],
+    [3.7, 8.4, -3.2, 3.45, 0],
+    [0.2, 8.3, 4.3, 3.4, 0],
+    [-0.3, 8.4, -4.4, 3.4, 1],
+    [0, 12.1, 0.3, 3.5, 2],
+    [-2.4, 11.1, 2.3, 2.75, 2],
+    [2.6, 11.0, -2.1, 2.65, 2],
+    [-2.8, 10.7, -2.2, 2.55, 1],
+    [2.9, 10.6, 2.4, 2.55, 2],
   ];
-  for (const [cx, cy, cz, r, isDark] of clusters) {
-    const puff = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(r, 1),
-      isDark ? foliageDark : foliageMid,
-    );
+  clusters.forEach(([cx, cy, cz, r, matTier], idx) => {
+    const geo = createOrganicCanopyGeometry(r, 2, 131 + idx * 17, 0.19);
+    const mat = matTier === 0 ? foliageDark : matTier === 1 ? foliageMid : foliageSun;
+    const puff = new THREE.Mesh(geo, mat);
     puff.scale.set(1.18, 0.72, 1.18);
     puff.position.set(cx, cy, cz);
+    puff.rotation.y = idx * 0.9;
     puff.castShadow = castShadow;
+    puff.receiveShadow = true;
     puff.userData.isCameraRoof = true;
     group.add(puff);
-  }
+  });
 
   return group;
 }
 
 // 9. Tall Tropical Palm Tree (Deretan Pohon Palem Tinggi di depan Gedung D)
+let palmSeedCounter = 0;
+
+/**
+ * Builds an arched, tapered pinnate tropical palm frond with V-folded feathery leaflet segments.
+ */
+function createArchedPalmFrondGeometry(length: number, maxWidth: number): THREE.BufferGeometry {
+  const segments = 9;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const z = t * length;
+    // Natural graceful palm arch: rises near stem, curves gracefully outward & droops at tip
+    const y = Math.sin(t * Math.PI * 0.78) * 0.72 - t * t * 0.58;
+    // Tapered feather profile with gentle scalloped leaflet notches
+    const env = Math.sin(Math.pow(t, 0.75) * Math.PI);
+    const notch = i > 0 && i < segments ? (i % 2 === 0 ? 1.0 : 0.72) : 0.08;
+    const halfW = maxWidth * env * notch;
+    const droopV = halfW * 0.34; // Natural V-fold downward along blade edges
+
+    // 3 vertices per cross-section: Left edge, Spine center, Right edge
+    positions.push(-halfW, y - droopV, z);
+    uvs.push(0, t);
+
+    positions.push(0, y + 0.04, z);
+    uvs.push(0.5, t);
+
+    positions.push(halfW, y - droopV, z);
+    uvs.push(1, t);
+
+    if (i < segments) {
+      const row = i * 3;
+      const next = (i + 1) * 3;
+      // Left half
+      indices.push(row + 0, next + 0, row + 1);
+      indices.push(row + 1, next + 0, next + 1);
+      // Right half
+      indices.push(row + 1, next + 1, row + 2);
+      indices.push(row + 2, next + 1, next + 2);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function createPalmTree(
   scale: number,
   contactShadowTex: THREE.CanvasTexture,
   castShadow: boolean,
 ): THREE.Group {
+  const seed = ++palmSeedCounter * 23;
   const group = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: PALETTE.palmTrunk, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: PALETTE.palmLeaf, roughness: 0.78 });
+  const trunkMat = createPbrStandardMaterial({
+    kind: 'barkPalm',
+    color: 0xe6ddd0,
+    repeatX: 2,
+    repeatY: 3,
+    normalScale: 1.7,
+    roughness: 0.94,
+  });
+  const crownShaftMat = createPbrStandardMaterial({
+    kind: 'foliageCanopy',
+    color: 0x3b6c34,
+    repeatX: 1.5,
+    repeatY: 2,
+    normalScale: 0.9,
+    roughness: 0.72,
+  });
+  const leafMat = createRealisticFoliageMaterial(0x3c7634, 4, {
+    swayAmp: 0.13,
+    swayFreq: 1.65,
+    sssStrength: 0.56,
+    repeat: 1.8,
+    side: THREE.DoubleSide,
+  });
+  const leafTipMat = createRealisticFoliageMaterial(0x4f8c3e, 4, {
+    swayAmp: 0.15,
+    swayFreq: 1.75,
+    sssStrength: 0.62,
+    repeat: 1.6,
+    side: THREE.DoubleSide,
+  });
+  const coconutMat = createPbrStandardMaterial({
+    kind: 'barkBanyan',
+    color: 0x7c5a38,
+    repeatX: 1,
+    repeatY: 1,
+    roughness: 0.85,
+  });
 
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 2.6),
+    new THREE.PlaneGeometry(3.2, 3.2),
     new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.025;
+  shadow.userData.noGtao = true;
   group.add(shadow);
 
-  // Tall segmented slender palm trunk (6.6m tall)
-  const segs = 5;
-  const segH = 1.32;
+  // Tall gracefully curving ringed slender palm trunk (6.6m tall)
+  const segs = 6;
+  const segH = 1.1;
+  let lastX = 0;
+  let lastZ = 0;
   for (let i = 0; i < segs; i++) {
-    const rTop = 0.24 - i * 0.022;
-    const rBot = 0.27 - i * 0.022;
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH + 0.04, 7), trunkMat);
-    seg.position.set(Math.sin(i * 0.22) * 0.14, segH * i + segH / 2, 0);
+    const rTop = 0.25 - i * 0.018;
+    const rBot = i === 0 ? 0.34 : 0.28 - i * 0.018;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH + 0.05, 11), trunkMat);
+    const px = Math.sin(i * 0.24 + seed * 0.1) * 0.18;
+    const pz = Math.cos(i * 0.18 + seed * 0.2) * 0.08;
+    seg.position.set(px, segH * i + segH / 2, pz);
+    seg.rotation.z = -(px - lastX) * 0.18;
     seg.castShadow = castShadow;
+    seg.receiveShadow = true;
     group.add(seg);
+    lastX = px;
+    lastZ = pz;
   }
 
-  // Crown shaft + 8 arched low-poly fronds
+  // Crown shaft + coconut cluster + 11 arched feathered pinnate palm fronds in 2 tiers
   const crownY = segs * segH;
-  const crownX = Math.sin((segs - 1) * 0.22) * 0.14;
   const crown = new THREE.Group();
-  crown.position.set(crownX, crownY, 0);
+  crown.position.set(lastX, crownY, lastZ);
 
-  const heart = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.65, 7), leafMat);
-  heart.position.y = 0.22;
+  const heart = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.82, 10), crownShaftMat);
+  heart.position.y = 0.28;
+  heart.castShadow = castShadow;
   crown.add(heart);
 
-  for (let f = 0; f < 8; f++) {
-    const a = (f / 8) * Math.PI * 2;
-    const frondGroup = new THREE.Group();
-    frondGroup.rotation.y = a;
+  // Small cluster of 4 coconuts tucked under the crownshaft
+  const cocoGeo = new THREE.SphereGeometry(0.11, 8, 7);
+  for (let c = 0; c < 4; c++) {
+    const ca = (c / 4) * Math.PI * 2 + 0.4;
+    const coco = new THREE.Mesh(cocoGeo, coconutMat);
+    coco.scale.set(1.0, 1.25, 1.0);
+    coco.position.set(Math.cos(ca) * 0.19, 0.02, Math.sin(ca) * 0.19);
+    crown.add(coco);
+  }
 
-    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.06, 1.35), leafMat);
-    inner.position.set(0, 0.55, 0.62);
-    inner.rotation.x = -0.35;
-    inner.castShadow = castShadow;
+  const lowerFrondGeo = createArchedPalmFrondGeometry(2.75, 0.56);
+  const upperFrondGeo = createArchedPalmFrondGeometry(2.15, 0.46);
 
-    const outer = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 1.15), leafMat);
-    outer.position.set(0, 0.42, 1.65);
-    outer.rotation.x = 0.32;
-    outer.castShadow = castShadow;
-
-    frondGroup.add(inner, outer);
-    crown.add(frondGroup);
+  // Lower tier: 7 broad drooping tropical fronds
+  for (let f = 0; f < 7; f++) {
+    const a = (f / 7) * Math.PI * 2 + (seed % 5) * 0.2;
+    const frond = new THREE.Mesh(lowerFrondGeo, leafMat);
+    frond.position.y = 0.52;
+    frond.rotation.y = a;
+    frond.rotation.x = 0.1 + (f % 2) * 0.08;
+    frond.castShadow = castShadow;
+    frond.receiveShadow = true;
+    crown.add(frond);
+  }
+  // Upper crown tier: 4 buoyant upright sunlit fronds
+  for (let f = 0; f < 4; f++) {
+    const a = (f / 4) * Math.PI * 2 + 0.42 + (seed % 5) * 0.2;
+    const frond = new THREE.Mesh(upperFrondGeo, leafTipMat);
+    frond.position.y = 0.68;
+    frond.rotation.y = a;
+    frond.rotation.x = -0.34;
+    frond.castShadow = castShadow;
+    crown.add(frond);
   }
   group.add(crown);
 
@@ -2022,18 +2366,10 @@ export function createPisdBuilding(
   const d = rect.maxZ - rect.minZ;
   group.position.set((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.74 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.68 });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.76,
-    metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
-  });
-  const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.redBrick, roughness: 0.78 });
+  const whiteMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 2, repeatY: 1.5, anisotropy, weatheringHeight: 0.8 });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 2, repeatY: 1, anisotropy });
+  const glassMat = createRealisticDoorPanelMaterial(anisotropy);
+  const roofMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 4, repeatY: 2, normalScale: 1.55, anisotropy });
 
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.35, d + 0.2), darkMat);
   plinth.position.y = 0.175;
@@ -2073,12 +2409,12 @@ export function createWifiCornerOctagon(
   anisotropy = 4,
 ): THREE.Group {
   const group = new THREE.Group();
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.68 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.7 });
-  const wifiRoofMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.7 });
-  const octRoofMat = new THREE.MeshStandardMaterial({ color: PALETTE.pendopoRoof, roughness: 0.78 });
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xd9dddd, roughness: 0.78 });
-  const benchMat = new THREE.MeshStandardMaterial({ color: PALETTE.warmWood, roughness: 0.74 });
+  const whiteMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 2, repeatY: 2, anisotropy, weatheringHeight: 0.8 });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 2, repeatY: 1, anisotropy });
+  const wifiRoofMat = createPbrStandardMaterial({ kind: 'darkRoofMetal', repeatX: 4, repeatY: 3, metalness: 0.25, anisotropy });
+  const octRoofMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 6, repeatY: 3, normalScale: 1.6, anisotropy });
+  const floorMat = createPbrStandardMaterial({ kind: 'checkerPlaza', color: 0xe6eaea, repeatX: 4, repeatY: 4, normalScale: 0.7, anisotropy });
+  const benchMat = createPbrStandardMaterial({ kind: 'warmWood', repeatX: 2.5, repeatY: 1, normalScale: 1.25, anisotropy });
 
   // --- Wifi Corner colonnade (spacious double work tables + student benches + charging post) ---
   const wifi = new THREE.Group();
@@ -2295,19 +2631,11 @@ export function createKantin10KV(
   group.userData.isOccludingBuilding = true;
   group.position.set(stall.x, 0, stall.z);
 
-  const charcoalMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.68 });
-  const creamMat = new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.78 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: PALETTE.warmWood, roughness: 0.72 });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.76,
-    metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
-  });
-  const awningMat = new THREE.MeshStandardMaterial({ color: PALETTE.pendopoRoof, roughness: 0.76 });
+  const charcoalMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 4, repeatY: 2, anisotropy, weatheringHeight: 0.9 });
+  const creamMat = createPbrStandardMaterial({ kind: 'stuccoCream', repeatX: 2, repeatY: 2, anisotropy, weatheringHeight: 0.9 });
+  const woodMat = createPbrStandardMaterial({ kind: 'warmWood', repeatX: 4, repeatY: 1, normalScale: 1.25, anisotropy });
+  const glassMat = createRealisticDoorPanelMaterial(anisotropy);
+  const awningMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 6, repeatY: 2, normalScale: 1.5, anisotropy });
 
   // Main building volume (faces +Z South onto terrace & parking lot)
   const backBody = new THREE.Mesh(new THREE.BoxGeometry(stall.width, 4.6, stall.depth - 1.2), charcoalMat);
@@ -2449,18 +2777,10 @@ export function createGuardPost(
   const d = rect.maxZ - rect.minZ;
   group.position.set((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2);
 
-  const creamMat = new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.8 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.72 });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.76,
-    metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
-  });
-  const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.redBrick, roughness: 0.76 });
+  const creamMat = createPbrStandardMaterial({ kind: 'stuccoCream', repeatX: 2, repeatY: 1.5, anisotropy, weatheringHeight: 0.7 });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 2, repeatY: 1, anisotropy });
+  const glassMat = createRealisticDoorPanelMaterial(anisotropy);
+  const roofMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 4, repeatY: 2, normalScale: 1.55, anisotropy });
 
   const base = new THREE.Mesh(new THREE.BoxGeometry(w, 1.35, d), darkMat);
   base.position.y = 0.675;
@@ -2527,18 +2847,20 @@ export function createMusala(
   const d = rect.maxZ - rect.minZ;
   group.position.set((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.75 });
-  const creamMat = new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.8 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.redBrick, roughness: 0.76 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.7 });
-  const doorMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.charcoal,
-    roughness: 0.78,
+  const whiteMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 3, repeatY: 2, anisotropy, weatheringHeight: 0.9 });
+  const creamMat = createPbrStandardMaterial({ kind: 'stuccoCream', repeatX: 3, repeatY: 1, anisotropy });
+  const roofMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 6, repeatY: 3, normalScale: 1.6, anisotropy });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 2, repeatY: 1, anisotropy });
+  const doorMat = createPbrStandardMaterial({
+    kind: 'darkWood',
+    color: 0x8a7d72,
+    repeatX: 1,
+    repeatY: 2,
+    normalScale: 1.0,
+    roughness: 0.8,
     metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
+    envMapIntensity: 0.16,
+    anisotropy,
   });
 
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.36, d + 0.55), creamMat);
@@ -2638,53 +2960,159 @@ export function createGazeboPondWithTurtles(
   const turtles: TurtleRig[] = [];
   const prScale = pond.radius / 3.4;
 
-  // Pond
+  // Pond with sculpted stone rim, pebbled underwater bed, mossy rim boulders & flow-map caustics water
   const pondGroup = new THREE.Group();
   pondGroup.position.set(pond.x, 0, pond.z);
+
+  const stoneRimMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xaab0b2,
+    repeatX: 7,
+    repeatY: 1,
+    normalScale: 1.55,
+    roughness: 0.88,
+  });
+  const boulderMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0x8d9590,
+    repeatX: 2,
+    repeatY: 2,
+    normalScale: 1.85,
+    roughness: 0.84,
+  });
+  const pondBedMat = createPbrStandardMaterial({
+    kind: 'pondBed',
+    repeatX: 4,
+    repeatY: 4,
+    normalScale: 1.6,
+    roughness: 0.94,
+  });
+
+  // Outer carved stone basin wall (hollow ring look: outer rim + recessed pebbled bed below translucent water)
   const rim = new THREE.Mesh(
-    new THREE.CylinderGeometry(pond.radius + 0.48, pond.radius + 0.62, 0.38, 24),
-    new THREE.MeshStandardMaterial({ color: PALETTE.pavingGrey, roughness: 0.88 }),
+    new THREE.CylinderGeometry(pond.radius + 0.52, pond.radius + 0.66, 0.38, 36),
+    stoneRimMat,
   );
   rim.position.y = 0.19;
   rim.receiveShadow = true;
-  const water = new THREE.Mesh(
-    new THREE.CylinderGeometry(pond.radius, pond.radius, 0.24, 24),
-    new THREE.MeshStandardMaterial({ color: 0x3b869e, roughness: 0.2, metalness: 0.16 }),
-  );
-  water.position.y = 0.27;
-  pondGroup.add(rim, water);
+  rim.castShadow = castShadow;
 
-  // Lily pads & basking rock scaled cleanly inside the larger pond
-  const padMat = new THREE.MeshStandardMaterial({ color: PALETTE.hedgeGreen, roughness: 0.72 });
-  [
-    [-1.2, 0.9, 0.56],
-    [1.1, -0.8, 0.48],
-    [0.3, 1.35, 0.44],
-    [-1.4, -1.1, 0.52],
-    [1.6, 0.8, 0.42],
-  ].forEach(([px, pz, pr]) => {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr, 0.04, 10), padMat);
-    pad.position.set(px * prScale, 0.4, pz * prScale);
-    pondGroup.add(pad);
-  });
-  const rock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.95, 0),
-    new THREE.MeshStandardMaterial({ color: 0x7c8082, roughness: 0.9 }),
+  const rimCap = new THREE.Mesh(
+    new THREE.TorusGeometry(pond.radius + 0.24, 0.24, 10, 36),
+    stoneRimMat,
   );
-  rock.scale.set(1.25, 0.45, 1.0);
-  rock.position.set(0.8 * prScale, 0.36, 0.5 * prScale);
+  rimCap.rotation.x = Math.PI / 2;
+  rimCap.scale.set(1, 1, 0.42);
+  rimCap.position.y = 0.38;
+  rimCap.receiveShadow = true;
+  rimCap.castShadow = castShadow;
+
+  const pondBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(pond.radius + 0.04, pond.radius + 0.04, 0.14, 32),
+    pondBedMat,
+  );
+  pondBed.position.y = 0.12;
+  pondBed.receiveShadow = true;
+
+  // Animated flow-map distorted water surface with shimmering caustics, Fresnel reflection & shoreline foam
+  const waterGeo = new THREE.CircleGeometry(pond.radius + 0.05, 40);
+  waterGeo.rotateX(-Math.PI / 2);
+  const waterMat = createRealisticPondWaterMaterial(pond.radius);
+  const water = new THREE.Mesh(waterGeo, waterMat);
+  water.position.y = 0.36;
+  water.receiveShadow = true;
+  pondGroup.add(rim, rimCap, pondBed, water);
+
+  // Decorative mossy natural stones around the pond perimeter for organic rock-garden feel
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2 + 0.35;
+    // Leave East edge beside Gazebo step unobstructed
+    if (Math.cos(ang) < -0.78) continue;
+    const bGeo = createDisplacedRockGeometry(0.28 + (i % 3) * 0.09, 311 + i * 19);
+    const boulder = new THREE.Mesh(bGeo, boulderMat);
+    boulder.scale.set(1.3, 0.65, 1.05);
+    boulder.position.set(
+      Math.cos(ang) * (pond.radius + 0.34),
+      0.38,
+      Math.sin(ang) * (pond.radius + 0.34),
+    );
+    boulder.rotation.y = i * 1.1;
+    boulder.castShadow = castShadow;
+    boulder.receiveShadow = true;
+    pondGroup.add(boulder);
+  }
+
+  // Veined notched lily pads & tropical pink/cream lotus blooms
+  const padMat = createPbrStandardMaterial({
+    kind: 'lilyPad',
+    repeatX: 1,
+    repeatY: 1,
+    normalScale: 1.2,
+    roughness: 0.56,
+  });
+  const lotusPetalMat = new THREE.MeshStandardMaterial({ color: 0xf4a8bc, roughness: 0.45, side: THREE.DoubleSide });
+  const lotusCoreMat = new THREE.MeshStandardMaterial({ color: 0xf6cf55, roughness: 0.55 });
+  const padSpecs: Array<[number, number, number, boolean]> = [
+    [-1.2, 0.9, 0.58, true],
+    [1.1, -0.8, 0.5, false],
+    [0.3, 1.35, 0.46, true],
+    [-1.4, -1.1, 0.54, false],
+    [1.6, 0.8, 0.44, false],
+    [-0.35, -1.55, 0.42, true],
+  ];
+  padSpecs.forEach(([px, pz, pr, hasLotus], idx) => {
+    // Notched circular lily pad (thetaLength ~ 332 deg)
+    const padGeo = new THREE.CylinderGeometry(pr, pr * 0.96, 0.032, 18, 1, false, 0, Math.PI * 1.85);
+    const pad = new THREE.Mesh(padGeo, padMat);
+    pad.position.set(px * prScale, 0.385, pz * prScale);
+    pad.rotation.y = idx * 1.3;
+    pad.receiveShadow = true;
+    pondGroup.add(pad);
+
+    if (hasLotus) {
+      const lotus = new THREE.Group();
+      lotus.position.set(px * prScale + 0.08, 0.41, pz * prScale - 0.05);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), lotusCoreMat);
+      lotus.add(core);
+      for (let p = 0; p < 7; p++) {
+        const pa = (p / 7) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 4), lotusPetalMat);
+        petal.position.set(Math.cos(pa) * 0.075, 0.04, Math.sin(pa) * 0.075);
+        petal.rotation.z = -Math.cos(pa) * 0.72;
+        petal.rotation.x = Math.sin(pa) * 0.72;
+        lotus.add(petal);
+      }
+      pondGroup.add(lotus);
+    }
+  });
+
+  // Sculpted displaced mossy basking rock
+  const rock = new THREE.Mesh(createDisplacedRockGeometry(0.95, 421), boulderMat);
+  rock.scale.set(1.25, 0.48, 1.0);
+  rock.position.set(0.8 * prScale, 0.37, 0.5 * prScale);
+  rock.castShadow = castShadow;
+  rock.receiveShadow = true;
   pondGroup.add(rock);
   group.add(pondGroup);
 
-  // 4 Low-Poly Turtles (kura-kura: 2 swimming gently, 2 basking on rock/lily pad)
-  const shellMat = new THREE.MeshStandardMaterial({ color: 0x4b5e36, roughness: 0.65 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0x6f8552, roughness: 0.78 });
+  // 4 Turtles (kura-kura: 2 swimming gently, 2 basking on rock/lily pad)
+  const shellMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0x5c7240,
+    repeatX: 1,
+    repeatY: 1,
+    normalScale: 1.2,
+    roughness: 0.48,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x6f8552, roughness: 0.74 });
   const makeTurtle = (scale: number) => {
     const tg = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), shellMat);
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), shellMat);
     shell.scale.set(1.0, 0.55, 1.25);
     shell.position.y = 0.08;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.14), skinMat);
+    shell.castShadow = castShadow;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), skinMat);
+    head.scale.set(0.9, 0.85, 1.2);
     head.position.set(0, 0.09, 0.3);
     const flipGeo = new THREE.BoxGeometry(0.12, 0.04, 0.16);
     [
@@ -2728,16 +3156,16 @@ export function createGazeboPondWithTurtles(
   bask1.position.set(pond.x + 0.72 * prScale, 0.62, pond.z + 0.44 * prScale);
   bask1.rotation.y = -0.8;
   const bask2 = makeTurtle(0.92);
-  bask2.position.set(pond.x - 1.2 * prScale, 0.42, pond.z + 0.9 * prScale);
+  bask2.position.set(pond.x - 1.2 * prScale, 0.41, pond.z + 0.9 * prScale);
   bask2.rotation.y = 1.2;
   group.add(bask1, bask2);
 
-  // Wooden Gazebo beside pond (elevated deck, perimeter wooden rails & entry step facing pond, pyramid roof to ~5.5m)
+  // Wooden Gazebo beside pond (elevated PBR teak deck, wooden rails & entry step facing pond, clay tile roof)
   const gz = new THREE.Group();
   gz.position.set(gazebo.x, 0, gazebo.z);
-  const woodMat = new THREE.MeshStandardMaterial({ color: PALETTE.warmWood, roughness: 0.78 });
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b472b, roughness: 0.82 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.pendopoRoof, roughness: 0.78 });
+  const woodMat = createPbrStandardMaterial({ kind: 'warmWood', repeatX: 2.6, repeatY: 2.6, normalScale: 1.35 });
+  const darkWoodMat = createPbrStandardMaterial({ kind: 'darkWood', repeatX: 2.2, repeatY: 1.5, normalScale: 1.3 });
+  const roofMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 5, repeatY: 3, normalScale: 1.6 });
   const s = gazebo.size;
 
   const deck = new THREE.Mesh(new THREE.BoxGeometry(s, 0.48, s), woodMat);
@@ -2747,17 +3175,22 @@ export function createGazeboPondWithTurtles(
   // Entry step on East side facing pond
   const entryStep = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 1.8), darkWoodMat);
   entryStep.position.set(s / 2 + 0.26, 0.12, 0);
+  entryStep.receiveShadow = true;
   gz.add(deck, entryStep);
 
   // 3-sided wooden perimeter benches & low guardrails (West, North, South)
   const benchW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, s - 0.9), darkWoodMat);
   benchW.position.set(-s / 2 + 0.38, 0.68, 0);
+  benchW.castShadow = castShadow;
+  benchW.receiveShadow = true;
   const railW = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, s - 0.5), woodMat);
   railW.position.set(-s / 2 + 0.18, 1.18, 0);
   gz.add(benchW, railW);
   for (const sz of [-1, 1]) {
     const benchNS = new THREE.Mesh(new THREE.BoxGeometry(s - 1.2, 0.4, 0.5), darkWoodMat);
     benchNS.position.set(-0.15, 0.68, sz * (s / 2 - 0.38));
+    benchNS.castShadow = castShadow;
+    benchNS.receiveShadow = true;
     const railNS = new THREE.Mesh(new THREE.BoxGeometry(s - 0.6, 0.1, 0.1), woodMat);
     railNS.position.set(0, 1.18, sz * (s / 2 - 0.18));
     gz.add(benchNS, railNS);
@@ -2780,6 +3213,7 @@ export function createGazeboPondWithTurtles(
   gzRoof.position.y = 4.52;
   gzRoof.rotation.y = Math.PI / 4;
   gzRoof.castShadow = castShadow;
+  gzRoof.receiveShadow = true;
   gz.add(gzRoof);
   group.add(gz);
 
@@ -2798,18 +3232,10 @@ export function createUsuPressKiosk(
   const d = rect.maxZ - rect.minZ;
   group.position.set((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.75 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.7 });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.blueGlass,
-    roughness: 0.76,
-    metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
-  });
-  const awningMat = new THREE.MeshStandardMaterial({ color: 0x2f5d3a, roughness: 0.72 });
+  const whiteMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 2.5, repeatY: 1.5, anisotropy, weatheringHeight: 0.9 });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 2, repeatY: 1, anisotropy });
+  const glassMat = createRealisticDoorPanelMaterial(anisotropy);
+  const awningMat = createPbrStandardMaterial({ kind: 'darkRoofMetal', color: 0x458056, repeatX: 3, repeatY: 1, anisotropy });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, 4.1, d), whiteMat);
   body.position.y = 2.05;
@@ -2886,10 +3312,10 @@ export function createCoveredWalkway(
   const cz = (z1 + z2) / 2;
   group.position.set(x, 0, cz);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.72 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: PALETTE.redBrick, roughness: 0.78 });
-  const ridgeMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.72 });
+  const whiteMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 1, repeatY: 2, weatheringHeight: 0.7 });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 1, repeatY: 1 });
+  const roofMat = createPbrStandardMaterial({ kind: 'terracottaRoof', repeatX: 2, repeatY: 6, normalScale: 1.55 });
+  const ridgeMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 1, repeatY: 6 });
 
   const numPairs = Math.max(2, Math.round(len / 5.2) + 1);
   for (let i = 0; i < numPairs; i++) {
@@ -2939,12 +3365,19 @@ export function createCarParkingCanopy(
   const cz = (bay.minZ + bay.maxZ) / 2;
   group.position.set(cx, 0, cz);
 
-  const postMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.55, metalness: 0.3 });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: 0x4c5863, roughness: 0.62, metalness: 0.2 });
+  const postMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.38, metalness: 0.65 });
+  const canopyMat = createPbrStandardMaterial({
+    kind: 'darkRoofMetal',
+    color: 0x9ab0c4,
+    repeatX: 6,
+    repeatY: 3,
+    normalScale: 1.2,
+    metalness: 0.36,
+  });
   const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf1f3f4 });
 
   // Steel canopy posts & pitched roof (3x2 bays, roof y = 3.88m)
-  const postGeo = new THREE.CylinderGeometry(0.14, 0.14, 3.85, 8);
+  const postGeo = new THREE.CylinderGeometry(0.14, 0.14, 3.85, 10);
   [-w / 2 + 0.55, -w / 6, w / 6, w / 2 - 0.55].forEach((px) => {
     [-d / 2 + 0.55, d / 2 - 0.55].forEach((pz) => {
       const p = new THREE.Mesh(postGeo, postMat);
@@ -2958,6 +3391,7 @@ export function createCarParkingCanopy(
   roof.position.y = 3.92;
   roof.rotation.z = -0.04;
   roof.castShadow = castShadow;
+  roof.receiveShadow = true;
   roof.userData.isCameraRoof = true;
   group.add(roof);
 
@@ -2973,14 +3407,21 @@ export function createCarParkingCanopy(
     group.add(line);
   }
 
-  // 5 well-spaced human-scale parked cars (shared wheel/glass/chassis geometries for crisp FPS!)
+  // 5 well-spaced human-scale parked cars (metallic clearcoat automotive paint + sky-reflecting windshields!)
   const carColors = [0xd6dadf, 0x2b3640, 0x7d322c, 0x3f5e4d, 0x4a6680];
   const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1b1f22, roughness: 0.9 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: PALETTE.blueGlass, roughness: 0.2, metalness: 0.3 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x3b6078,
+    roughness: 0.08,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.6,
+  });
   const chassisGeo = new THREE.BoxGeometry(1.85, 0.66, 4.2);
   const cabinGeo = new THREE.BoxGeometry(1.62, 0.6, 2.2);
   const windGeo = new THREE.BoxGeometry(1.54, 0.46, 2.26);
-  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12);
   wheelGeo.rotateZ(Math.PI / 2);
 
   carColors.forEach((hex, i) => {
@@ -2988,7 +3429,14 @@ export function createCarParkingCanopy(
     const xPos = -w / 2 + 0.8 + (i + 0.5) * stallW;
     car.position.set(xPos, 0, (i % 2 === 0 ? 1 : -1) * 0.25);
 
-    const paint = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.38, metalness: 0.25 });
+    const paint = new THREE.MeshPhysicalMaterial({
+      color: hex,
+      roughness: 0.24,
+      metalness: 0.45,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 1.35,
+    });
     const chassis = new THREE.Mesh(chassisGeo, paint);
     chassis.position.y = 0.62;
     chassis.castShadow = castShadow;
@@ -3094,9 +3542,9 @@ export function createFlagpole(
   const group = new THREE.Group();
   group.position.set(spec.x, 0, spec.z);
 
-  const plinthMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.78 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.72 });
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.3, metalness: 0.55 });
+  const plinthMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 2, repeatY: 1, weatheringHeight: 0.6 });
+  const darkMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 2, repeatY: 1 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6eaee, roughness: 0.22, metalness: 0.82 });
 
   const base1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.32, 2.4), darkMat);
   base1.position.y = 0.16;
@@ -3161,27 +3609,32 @@ export function createShrub(
     topBevel.receiveShadow = true;
     group.add(block, topBevel);
   } else {
-    const mat = new THREE.MeshStandardMaterial({
-      color: PALETTE.purpleShrub,
-      roughness: 0.86,
+    const mat = createRealisticFoliageMaterial(0xa44672, anisotropy, {
+      swayAmp: 0.045,
+      swayFreq: 1.7,
+      sssStrength: 0.36,
+      repeat: 2.0,
     });
-    const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2f26, roughness: 0.96 });
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x8f969a, roughness: 0.86 });
-    const soilRing = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.72, 0.1, 10), curbMat);
+    const soilMat = createPbrStandardMaterial({ kind: 'soilMulch', repeatX: 2, repeatY: 2, normalScale: 1.6, anisotropy });
+    const curbMat = createPbrStandardMaterial({ kind: 'stoneSlab', color: 0xa2a9ad, repeatX: 3, repeatY: 1, anisotropy });
+    const soilRing = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.72, 0.1, 16), curbMat);
     soilRing.position.y = 0.03;
     soilRing.receiveShadow = true;
-    const soilMound = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.13, 10), soilMat);
+    const soilMound = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.13, 14), soilMat);
     soilMound.position.y = 0.05;
     soilMound.receiveShadow = true;
 
-    const main = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), mat);
-    main.scale.set(1.22, 0.75, 1.14);
+    const main = new THREE.Mesh(createOrganicCanopyGeometry(0.56, 2, 211, 0.2), mat);
+    main.scale.set(1.22, 0.76, 1.14);
     main.position.y = 0.36;
     main.castShadow = castShadow;
-    const side1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), mat);
+    main.receiveShadow = true;
+    const side1 = new THREE.Mesh(createOrganicCanopyGeometry(0.38, 2, 223, 0.22), mat);
     side1.position.set(0.42, 0.26, 0.16);
-    const side2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), mat);
+    side1.castShadow = castShadow;
+    const side2 = new THREE.Mesh(createOrganicCanopyGeometry(0.36, 2, 229, 0.22), mat);
     side2.position.set(-0.4, 0.24, -0.14);
+    side2.castShadow = castShadow;
     group.add(soilRing, soilMound, main, side1, side2);
   }
   group.scale.setScalar(scale);
@@ -3190,10 +3643,15 @@ export function createShrub(
 
 export function createWhitePlanter(castShadow: boolean): THREE.Group {
   const group = new THREE.Group();
-  const saucerMat = new THREE.MeshStandardMaterial({ color: 0x6f767a, roughness: 0.85 });
-  const potMat = new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.65 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.75 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: PALETTE.hedgeGreen, roughness: 0.82 });
+  const saucerMat = createPbrStandardMaterial({ kind: 'stoneSlab', color: 0x82898d, repeatX: 1, repeatY: 1 });
+  const potMat = createPbrStandardMaterial({ kind: 'stuccoWhite', repeatX: 1.5, repeatY: 1.5, weatheringHeight: 0.45 });
+  const rimMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 1, repeatY: 1 });
+  const leafMat = createRealisticFoliageMaterial(0x3f7537, 4, {
+    swayAmp: 0.04,
+    swayFreq: 1.85,
+    sssStrength: 0.44,
+    repeat: 1.8,
+  });
 
   const saucer = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.7), saucerMat);
   saucer.position.y = 0.03;
@@ -3205,10 +3663,11 @@ export function createWhitePlanter(castShadow: boolean): THREE.Group {
   pot.receiveShadow = true;
   const trim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.68), rimMat);
   trim.position.y = 0.64;
-  const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), leafMat);
+  const foliage = new THREE.Mesh(createOrganicCanopyGeometry(0.38, 2, 251, 0.22), leafMat);
   foliage.scale.set(1.0, 1.15, 1.0);
   foliage.position.y = 0.96;
   foliage.castShadow = castShadow;
+  foliage.receiveShadow = true;
   group.add(saucer, pot, trim, foliage);
   return group;
 }
@@ -3637,13 +4096,20 @@ export function createDenseHedgeBumpTexture(
 }
 
 export function createDenseHedgeMaterial(anisotropy = 4): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map: createDenseHedgeTexture(anisotropy, 1, 1),
     bumpMap: createDenseHedgeBumpTexture(anisotropy, 1, 1),
-    bumpScale: 0.04,
-    roughness: 0.9,
+    bumpScale: 0.055,
+    roughness: 0.82,
     metalness: 0.0,
   });
+  applyFoliageRealismShader(mat, {
+    swayAmp: 0.008,
+    swayFreq: 1.5,
+    sssStrength: 0.24,
+    colorVariation: 0.06,
+  });
+  return mat;
 }
 
 export interface DitchWaterFlowUniforms {
@@ -3733,19 +4199,54 @@ export function createSouthDrainageDitch(
 ): THREE.Group {
   const group = new THREE.Group();
 
-  const concreteWallMat = new THREE.MeshStandardMaterial({ color: 0x8e9498, roughness: 0.86 });
-  const concreteCapMat = new THREE.MeshStandardMaterial({ color: 0xb4babd, roughness: 0.78 });
-  const innerDampWallMat = new THREE.MeshStandardMaterial({ color: 0x454d50, roughness: 0.9 });
-  const darkBedMat = new THREE.MeshStandardMaterial({ color: 0x202a2a, roughness: 0.94 });
-  const culvertShadowMat = new THREE.MeshStandardMaterial({ color: 0x12191a, roughness: 0.96 });
-  const bridgeDeckMat = new THREE.MeshStandardMaterial({
-    map: createGreyPavingTexture(anisotropy, 3, 2),
-    color: 0xc2c7ca,
-    roughness: 0.82,
+  const concreteWallMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0x9aa0a4,
+    repeatX: 6,
+    repeatY: 1,
+    normalScale: 1.35,
+    anisotropy,
   });
-  const culvertDeckMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.asphalt,
-    roughness: 0.88,
+  const concreteCapMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xc0c6c9,
+    repeatX: 6,
+    repeatY: 1,
+    normalScale: 1.05,
+    anisotropy,
+  });
+  const innerDampWallMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0x4c5854,
+    repeatX: 8,
+    repeatY: 1,
+    normalScale: 1.6,
+    roughness: 0.78,
+    anisotropy,
+  });
+  const darkBedMat = createPbrStandardMaterial({
+    kind: 'pondBed',
+    color: 0x3b4846,
+    repeatX: 8,
+    repeatY: 1,
+    normalScale: 1.4,
+    anisotropy,
+  });
+  const culvertShadowMat = new THREE.MeshStandardMaterial({ color: 0x12191a, roughness: 0.96 });
+  const bridgeDeckMat = createPbrStandardMaterial({
+    kind: 'pavingGrey',
+    color: 0xd6dcdf,
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 1.35,
+    anisotropy,
+  });
+  const culvertDeckMat = createPbrStandardMaterial({
+    kind: 'asphalt',
+    repeatX: 4,
+    repeatY: 2,
+    normalScale: 1.5,
+    anisotropy,
   });
 
   // Single shared world-space animated PBR water material for ALL ditch segments:
@@ -4438,34 +4939,64 @@ export function createLabPsiComplex(
   group.userData.isOccludingBuilding = true;
   group.userData.isLabPsiComplex = true;
 
-  const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.76 });
-  const warmGreyMat = new THREE.MeshStandardMaterial({ color: 0xd5dad9, roughness: 0.8 });
-  const slateTrimMat = new THREE.MeshStandardMaterial({ color: 0x2d485c, roughness: 0.68 });
-  const charcoalMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.74 });
-  const plinthMat = new THREE.MeshStandardMaterial({ color: 0xa2a8ab, roughness: 0.88 });
-  const alumFrameMat = new THREE.MeshStandardMaterial({ color: 0x8f9aa3, roughness: 0.55, metalness: 0.15 });
-  const labWindowMat = new THREE.MeshStandardMaterial({ color: 0x223646, roughness: 0.35, metalness: 0.18 });
+  const whiteWallMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    color: 0xf7f8f5,
+    repeatX: 4,
+    repeatY: 2.5,
+    normalScale: 1.0,
+    anisotropy,
+    weatheringHeight: 1.1,
+  });
+  const warmGreyMat = createPbrStandardMaterial({
+    kind: 'stuccoWhite',
+    color: 0xd5dad9,
+    repeatX: 4,
+    repeatY: 2,
+    normalScale: 1.05,
+    anisotropy,
+    weatheringHeight: 1.0,
+  });
+  const slateTrimMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    color: 0x5d829c,
+    repeatX: 3,
+    repeatY: 1,
+    normalScale: 0.9,
+    anisotropy,
+  });
+  const charcoalMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 1.15,
+    anisotropy,
+  });
+  const plinthMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xb4babd,
+    repeatX: 5,
+    repeatY: 1,
+    normalScale: 1.15,
+    anisotropy,
+  });
+  const alumFrameMat = new THREE.MeshStandardMaterial({ color: 0x9aa6af, roughness: 0.34, metalness: 0.62 });
+  const labWindowMat = createArchitecturalGlassMaterial(0x4c718c, anisotropy, 2, 1);
   // Solid matte non-flickering door panel (matches Prompt A #2 zero-flicker building door standard)
-  const labDoorPanelMat = new THREE.MeshStandardMaterial({
-    color: 0x3b6380,
-    roughness: 0.74,
+  const labDoorPanelMat = createRealisticDoorPanelMaterial(anisotropy);
+  const serviceDoorMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    color: 0x9aa4ac,
+    repeatX: 1,
+    repeatY: 2,
+    normalScale: 0.8,
+    roughness: 0.8,
     metalness: 0.0,
-    envMapIntensity: 0.14,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
+    envMapIntensity: 0.16,
+    anisotropy,
   });
-  const serviceDoorMat = new THREE.MeshStandardMaterial({
-    color: 0x5c666e,
-    roughness: 0.78,
-    metalness: 0.0,
-    envMapIntensity: 0.12,
-    transparent: false,
-    opacity: 1.0,
-    depthWrite: true,
-  });
-  const deskSilhouetteMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.82 });
-  const monitorSilhouetteMat = new THREE.MeshStandardMaterial({ color: 0x1a2229, roughness: 0.5 });
+  const deskSilhouetteMat = createPbrStandardMaterial({ kind: 'warmWood', color: 0xe6d9c8, repeatX: 1, repeatY: 1, anisotropy });
+  const monitorSilhouetteMat = new THREE.MeshStandardMaterial({ color: 0x1a2229, roughness: 0.35, metalness: 0.25 });
 
   // --- 1. MAIN LAB PSI BUILDING (2-story institutional computing lab) ---
   const labGroup = new THREE.Group();
@@ -4721,14 +5252,41 @@ export function createLabPsiSeatingPavilion(
   const width = spec.maxX - spec.minX;
   const depth = spec.maxZ - spec.minZ;
 
-  // Heavy natural stone / concrete granite materials (roughness 0.90, clearly heavy stone, NOT plastic/wood)
-  const stoneSlabMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.9, metalness: 0.0 });
-  const stonePedestalMat = new THREE.MeshStandardMaterial({ color: 0x7a8085, roughness: 0.93, metalness: 0.0 });
-  const apronMat = new THREE.MeshStandardMaterial({ color: 0xc2bdb0, roughness: 0.88 });
-  const poleSteelMat = new THREE.MeshStandardMaterial({ color: 0x2f353b, roughness: 0.52, metalness: 0.38 });
-  const tentCanvasMat = new THREE.MeshStandardMaterial({
-    color: 0xf0e8d5,
-    roughness: 0.86,
+  // Heavy natural stone / concrete granite materials (roughness >= 0.90, metalness = 0, clearly heavy stone, NOT plastic/wood)
+  const stoneSlabMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0xb6bcbf,
+    repeatX: 2,
+    repeatY: 2,
+    normalScale: 1.45,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const stonePedestalMat = createPbrStandardMaterial({
+    kind: 'stoneSlab',
+    color: 0x969ca0,
+    repeatX: 1.5,
+    repeatY: 1.5,
+    normalScale: 1.5,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const apronMat = createPbrStandardMaterial({
+    kind: 'pedestrianBlock',
+    color: 0xd0cbc0,
+    repeatX: 3,
+    repeatY: 3,
+    normalScale: 1.15,
+    roughness: 0.9,
+  });
+  const poleSteelMat = new THREE.MeshStandardMaterial({ color: 0x2f353b, roughness: 0.36, metalness: 0.65 });
+  const tentCanvasMat = createPbrStandardMaterial({
+    kind: 'stuccoCream',
+    color: 0xfaf4e6,
+    repeatX: 3,
+    repeatY: 3,
+    normalScale: 0.5,
+    roughness: 0.88,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });

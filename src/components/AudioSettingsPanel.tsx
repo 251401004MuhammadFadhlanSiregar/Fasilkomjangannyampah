@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { percentToVolume, volumeToPercent } from '../game/rules';
+import {
+  GRAPHICS_QUALITY_OPTIONS,
+  type GraphicsQuality,
+} from '../game/worldEnhancements';
 
 export interface AudioControlsProps {
   musicVolume: number;
@@ -9,6 +13,8 @@ export interface AudioControlsProps {
   onChangeSfxVolume: (volume: number) => void;
   onToggleMute: () => void;
   onPreviewSfx?: () => void;
+  graphicsQuality?: GraphicsQuality;
+  onChangeGraphicsQuality?: (quality: GraphicsQuality) => void;
 }
 
 export function AudioSlidersSection({
@@ -19,6 +25,8 @@ export function AudioSlidersSection({
   onChangeSfxVolume,
   onToggleMute,
   onPreviewSfx,
+  graphicsQuality,
+  onChangeGraphicsQuality,
 }: AudioControlsProps) {
   const musicInputId = useId();
   const sfxInputId = useId();
@@ -28,6 +36,10 @@ export function AudioSlidersSection({
 
   const musicFillColor = muted ? '#9A978E' : '#2F5D3A';
   const sfxFillColor = muted ? '#9A978E' : '#B4552D';
+
+  const activeQualityMeta = GRAPHICS_QUALITY_OPTIONS.find(
+    (opt) => opt.value === graphicsQuality,
+  );
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -150,6 +162,48 @@ export function AudioSlidersSection({
           {muted ? 'Nyalakan Suara' : 'Bisukan Semua'}
         </button>
       </div>
+
+      {graphicsQuality && onChangeGraphicsQuality && (
+        <div className="pt-2.5 border-t border-dashed border-[#C8BC9D]">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="text-xs font-extrabold text-[#1E2420]">
+              Kualitas Grafis 3D
+            </span>
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#2F5D3A] bg-[#FFFDF5] border border-[#1E2420] px-1.5 py-0.5 rounded-[3px]">
+              {graphicsQuality}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Kualitas Grafis 3D">
+            {GRAPHICS_QUALITY_OPTIONS.map((opt) => {
+              const selected = opt.value === graphicsQuality;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={(e) => {
+                    (e.currentTarget as HTMLButtonElement).blur();
+                    onChangeGraphicsQuality(opt.value);
+                  }}
+                  className={`px-2 py-1.5 text-[11px] font-bold border-2 border-[#1E2420] rounded-[3px] transition-colors cursor-pointer text-center ${
+                    selected
+                      ? 'bg-[#2F5D3A] text-[#FFFDF5]'
+                      : 'bg-[#FFFDF5] text-[#1E2420] hover:bg-[#EAE3D2]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {activeQualityMeta && (
+            <p className="text-[10px] font-medium text-[#525B54] mt-1.5 leading-snug">
+              {activeQualityMeta.shortDesc}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -167,6 +221,8 @@ export function TopRightUtilityBar({
   onChangeSfxVolume,
   onToggleMute,
   onPreviewSfx,
+  graphicsQuality,
+  onChangeGraphicsQuality,
   showPauseButton,
   onTogglePause,
 }: TopRightUtilityBarProps) {
@@ -211,9 +267,9 @@ export function TopRightUtilityBar({
             (e.currentTarget as HTMLButtonElement).blur();
             setOpen((prev) => !prev);
           }}
-          aria-label="Pengaturan Audio"
+          aria-label="Pengaturan Audio & Grafis"
           aria-expanded={open}
-          title="Pengaturan Volume Musik & Efek Suara"
+          title="Pengaturan Audio & Kualitas Grafis 3D"
           className={`w-9 h-9 lg:w-11 lg:h-11 border-2 border-[#1E2420] rounded-[4px] hard-shadow-sm flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] cursor-pointer transition-colors ${
             open
               ? 'bg-[#2F5D3A] text-[#FFFDF5]'
@@ -315,7 +371,7 @@ export function TopRightUtilityBar({
       {open && (
         <section
           role="region"
-          aria-label="Panel Pengaturan Audio"
+          aria-label="Panel Pengaturan Audio & Grafis"
           className="relative w-[256px] sm:w-[280px] lg:w-[292px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-60px)] overflow-y-auto bg-[#F7F3E9] border-2 border-[#1E2420] rounded-[4px] p-3.5 lg:p-4 hard-shadow"
         >
           <div
@@ -326,16 +382,16 @@ export function TopRightUtilityBar({
           <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b-2 border-dashed border-[#C8BC9D]">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#525B54]">
-                Suara &amp; Musik
+                Suara &amp; Visual 3D
               </p>
               <h3 className="font-hand text-2xl font-bold text-[#1E2420] leading-none mt-0.5">
-                Pengaturan Audio
+                Pengaturan
               </h3>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Tutup pengaturan audio"
+              aria-label="Tutup pengaturan"
               className="w-8 h-8 bg-[#FFFDF5] border-2 border-[#1E2420] rounded-[3px] flex items-center justify-center text-[#1E2420] hover:bg-[#EAE3D2] cursor-pointer"
             >
               <svg
@@ -361,6 +417,8 @@ export function TopRightUtilityBar({
             onChangeSfxVolume={onChangeSfxVolume}
             onToggleMute={onToggleMute}
             onPreviewSfx={onPreviewSfx}
+            graphicsQuality={graphicsQuality}
+            onChangeGraphicsQuality={onChangeGraphicsQuality}
           />
         </section>
       )}

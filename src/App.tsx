@@ -17,6 +17,10 @@ import type {
   GameSaveState,
 } from './backend/types';
 import { CampusEngine } from './game/CampusEngine';
+import {
+  getStoredGraphicsQuality,
+  type GraphicsQuality,
+} from './game/worldEnhancements';
 import { soundEngine } from './game/audio';
 import { shouldOpenDevMapFromLocation } from './game/devMapGate';
 import {
@@ -220,6 +224,13 @@ export default function App() {
     soundEngine.getMusicVolume(),
   );
   const [sfxVolume, setSfxVolume] = useState(() => soundEngine.getSfxVolume());
+  const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>(() =>
+    getStoredGraphicsQuality(),
+  );
+  const handleChangeGraphicsQuality = useCallback((quality: GraphicsQuality) => {
+    setGraphicsQuality(quality);
+    engineRef.current?.setGraphicsQuality(quality);
+  }, []);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const [scoreFlash, setScoreFlash] = useState<{
@@ -1324,6 +1335,8 @@ export default function App() {
           onChangeSfxVolume={handleChangeSfxVolume}
           onToggleMute={handleToggleMute}
           onPreviewSfx={handlePreviewSfx}
+          graphicsQuality={graphicsQuality}
+          onChangeGraphicsQuality={handleChangeGraphicsQuality}
           showPauseButton={phase === 'playing'}
           onTogglePause={handleTogglePause}
         />
@@ -1394,6 +1407,8 @@ export default function App() {
           onChangeSfxVolume={handleChangeSfxVolume}
           onToggleMute={handleToggleMute}
           onPreviewSfx={handlePreviewSfx}
+          graphicsQuality={graphicsQuality}
+          onChangeGraphicsQuality={handleChangeGraphicsQuality}
           onResume={handleTogglePause}
           onRestart={resetAndStartStory}
           onReturnTitle={handleReturnTitle}

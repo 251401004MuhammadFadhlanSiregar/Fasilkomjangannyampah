@@ -1,5 +1,26 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  SHARED_REALISM_UNIFORMS,
+  applyFoliageRealismShader,
+  applyWorldGroundMacroShader,
+  createPbrStandardMaterial,
+  getPbrTextureSet,
+} from './pbrMaterials';
+import {
+  CampusGrassRig,
+  CampusPostProcessor,
+  GraphicsQuality,
+  SunlitDustRig,
+  VolumetricSunbeamsRig,
+  createCampusGrassField,
+  createDistantTreeline,
+  createOutdoorSkyEnvironment,
+  createSunlitDustMotes,
+  createVolumetricSunbeams,
+  getStoredGraphicsQuality,
+  qualityToNumericLevel,
+  saveGraphicsQuality,
+} from './worldEnhancements';
 import {
   BirdRig,
   ButterflyRig,
@@ -33,7 +54,6 @@ import {
   PALETTE,
   TurtleRig,
   createCarParkingCanopy,
-  createCheckerPlazaTexture,
   createCoveredWalkway,
   createDenseHedgeMaterial,
   createDitsintekBarrierGate,
@@ -44,7 +64,6 @@ import {
   createGedungCE,
   createGedungDWithClassroom,
   createGiantBanyanTree,
-  createGreyPavingTexture,
   createGuardPost,
   createGuidePavingTexture,
   createKanstinTexture,
@@ -452,6 +471,12 @@ export class CampusEngine {
   private prefersReducedMotion = false;
   private reducedMotionQuery: MediaQueryList | null = null;
   private extraDirtyProps: THREE.Group[] = [];
+  private graphicsQuality: GraphicsQuality = getStoredGraphicsQuality();
+  private skyEnvRT: THREE.WebGLRenderTarget | null = null;
+  private postProcessor: CampusPostProcessor | null = null;
+  private grassFieldRig: CampusGrassRig | null = null;
+  private sunbeamsRig: VolumetricSunbeamsRig | null = null;
+  private dustMotesRig: SunlitDustRig | null = null;
 
   // Pooled particle InstancedMesh
   private readonly MAX_PARTICLES = 96;
@@ -496,7 +521,7 @@ export class CampusEngine {
       typeof window !== 'undefined' &&
       (window.innerWidth < 900 || 'ontouchstart' in window);
 
-    const castShadow = !this.isSoftwareGl && !this.isMobile;
+    const castShadow = this.graphicsQuality !== 'low' && !(this.isMobile && this.graphicsQuality === 'medium');
     this.castShadow = castShadow;
 
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -511,7 +536,7 @@ export class CampusEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
+    this.renderer.toneMappingExposure = 1.04;
     const maxDpr = this.isSoftwareGl ? 1 : this.isMobile ? 1.5 : 2;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.shadowMap.enabled = castShadow;
@@ -530,10 +555,6 @@ export class CampusEngine {
     this.scene.background = new THREE.Color(0xd9edf7);
     this.scene.fog = new THREE.Fog(0xe2f0f5, 115, 290);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-
     // Balanced near plane (0.16) + CAMERA_SPHERE_RADIUS (0.44m) guarantees zero close-surface slicing and crisp depth precision to far=400
     this.camera = new THREE.PerspectiveCamera(50, width / height, 0.16, 400);
 
@@ -542,21 +563,26 @@ export class CampusEngine {
 
     this.sunLight = new THREE.DirectionalLight(0xfff3d8, 1.42);
     this.sunLight.castShadow = castShadow;
-    if (castShadow) {
-      this.shadowMapRes = this.isMobile ? 1024 : 2048;
-      this.shadowFrustumHalfSize = 76;
-      this.sunLight.shadow.mapSize.set(this.shadowMapRes, this.shadowMapRes);
-      const d = this.shadowFrustumHalfSize;
-      this.sunLight.shadow.camera.left = -d;
-      this.sunLight.shadow.camera.right = d;
-      this.sunLight.shadow.camera.top = d;
-      this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.camera.near = 20;
-      this.sunLight.shadow.camera.far = 520;
-      this.sunLight.shadow.bias = -0.00035;
-      this.sunLight.shadow.normalBias = 0.05;
-      this.sunLight.shadow.radius = 2.6;
-    }
+    this.shadowMapRes =
+      this.graphicsQuality === 'ultra'
+        ? this.isSoftwareGl || this.isMobile
+          ? 2048
+          : 4096
+        : this.isMobile
+          ? 1024
+          : 2048;
+    this.shadowFrustumHalfSize = 76;
+    this.sunLight.shadow.mapSize.set(this.shadowMapRes, this.shadowMapRes);
+    const d = this.shadowFrustumHalfSize;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.camera.near = 20;
+    this.sunLight.shadow.camera.far = 520;
+    this.sunLight.shadow.bias = -0.00028;
+    this.sunLight.shadow.normalBias = 0.04;
+    this.sunLight.shadow.radius = 2.4;
     this.sunLight.target.position.set(0, 0, 0);
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
@@ -570,6 +596,7 @@ export class CampusEngine {
       this.sunLight,
       this.hemiLight,
     );
+    this.rebuildOutdoorEnvironment();
 
     const obstacles = buildWorldObstacles();
     this.circles = obstacles.circles;
@@ -577,7 +604,8 @@ export class CampusEngine {
     this.allCameraVolumes = buildAllCameraSolidVolumes();
 
     const contactShadowTex = createContactShadowTexture();
-    this.buildCampusWorld(contactShadowTex, castShadow);
+    // Always tag geometry with castShadow=true so toggling quality live between Low <-> Ultra casts shadows immediately!
+    this.buildCampusWorld(contactShadowTex, true);
 
     this.playerRig = createStudentCharacter({
       shirtHex: 0x3b7a4f,
@@ -585,7 +613,7 @@ export class CampusEngine {
       hairHex: 0x261d17,
       backpackHex: 0xd99b26,
       contactShadowTex,
-      castShadow,
+      castShadow: true,
     });
     this.playerRig.group.position.set(this.playerX, 0, this.playerZ);
     this.playerRig.group.rotation.y = this.playerYaw;
@@ -607,13 +635,15 @@ export class CampusEngine {
     });
 
     this.guideArrow = this.createGuideArrow();
+    this.guideArrow.userData.noGtao = true;
     this.scene.add(this.guideArrow);
 
     this.waypointBeacon = this.createWaypointBeacon();
+    this.waypointBeacon.userData.noGtao = true;
     this.waypointBeacon.visible = false;
     this.scene.add(this.waypointBeacon);
 
-    this.buildStoryCast(contactShadowTex, castShadow);
+    this.buildStoryCast(contactShadowTex, true);
     this.buildDropTargetRingsForNpcs();
     this.syncWorldTasks(
       initialData.trashItems,
@@ -626,6 +656,7 @@ export class CampusEngine {
     const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, this.MAX_PARTICLES);
     this.particleMesh.frustumCulled = false;
+    this.particleMesh.userData.noGtao = true;
     for (let i = 0; i < this.MAX_PARTICLES; i++) {
       this.particles.push({
         active: false,
@@ -650,6 +681,18 @@ export class CampusEngine {
     this.buildBirds();
     this.buildButterflies();
     this.buildFallingLeaves();
+
+    // Initialize Post-Processing Pipeline (GTAO + Subtle Bloom + Cinematic Grade + ACES OutputPass)
+    this.postProcessor = new CampusPostProcessor(
+      this.renderer,
+      this.scene,
+      this.camera,
+      width,
+      height,
+      this.isSoftwareGl,
+    );
+    this.postProcessor.syncMood('morning');
+    this.setGraphicsQuality(this.graphicsQuality, true);
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -736,12 +779,18 @@ export class CampusEngine {
   ): void {
     const aniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
 
-    // 1. Extended tropical campus lawn & natural perimeter horizon (scaled for 4x 464m x 464m campus)
-    this.grassMat = new THREE.MeshStandardMaterial({
+    // 1. Extended tropical campus lawn & natural perimeter horizon (full PBR grass normal/roughness + macro non-repeating shader)
+    this.grassMat = createPbrStandardMaterial({
+      kind: 'tropicalLawn',
       color: _colorDullGrass.clone(),
-      roughness: 0.92,
+      repeatX: 72,
+      repeatY: 72,
+      normalScale: 1.4,
+      roughness: 0.94,
+      anisotropy: aniso,
     });
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 56), this.grassMat);
+    applyWorldGroundMacroShader(this.grassMat);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 64), this.grassMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     ground.userData.isCameraIgnored = true;
@@ -751,18 +800,8 @@ export class CampusEngine {
     const staticGroundGroup = new THREE.Group();
     staticGroundGroup.userData.isCameraIgnored = true;
 
-    // Distant USU tropical tree horizon silhouettes beyond playable perimeter (natural outdoor boundary)
-    const distantTreeMat = new THREE.MeshStandardMaterial({ color: 0x3b6637, roughness: 0.9 });
-    const distantGeo = new THREE.DodecahedronGeometry(16.0, 0);
-    for (let i = 0; i < 32; i++) {
-      const a = (i / 32) * Math.PI * 2;
-      const dist = 285 + (i % 3) * 28;
-      const canopy = new THREE.Mesh(distantGeo, distantTreeMat);
-      canopy.position.set(Math.cos(a) * dist, 13.5, Math.sin(a) * dist);
-      canopy.scale.set(1.25 + (i % 2) * 0.4, 0.95 + (i % 3) * 0.3, 1.25);
-      canopy.userData.isCameraIgnored = true;
-      staticGroundGroup.add(canopy);
-    }
+    // Distant USU Medan layered organic tropical forest treeline beyond playable perimeter
+    this.scene.add(createDistantTreeline());
 
     // Outer visual perimeter hedges strictly outside playable WORLD_BOUND (North & West backdrop only — NEVER inside playable campus!)
     const hedgeMat = createDenseHedgeMaterial(aniso);
@@ -802,14 +841,45 @@ export class CampusEngine {
       this.scene.add(mesh);
     }
 
-    // 2. Satellite-Accurate Roads, Sidewalks, Paving Blocks, Jl. Universitas & outer Jl. Alumni (4x scale)
-    const asphaltMat = new THREE.MeshStandardMaterial({ color: PALETTE.asphalt, roughness: 0.88 });
-    const pavingTex = createGreyPavingTexture(aniso, 48, 48);
-    const pavingMat = new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.86 });
-    const checkerTex = createCheckerPlazaTexture(aniso, 1, 1);
-    const checkerMat = new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.8 });
+    // 2. Satellite-Accurate Roads, Sidewalks, Paving Blocks, Jl. Universitas & outer Jl. Alumni (Full PBR Albedo+Normal+Roughness!)
+    const asphaltPbr = getPbrTextureSet('asphalt', aniso);
+    const stonePbr = getPbrTextureSet('stoneSlab', aniso);
+    const brickPbr = getPbrTextureSet('redBrick', aniso);
+    const pedBlockPbr = getPbrTextureSet('pedestrianBlock', aniso);
+
+    const asphaltMat = createPbrStandardMaterial({
+      kind: 'asphalt',
+      repeatX: 16,
+      repeatY: 16,
+      normalScale: 1.65,
+      roughness: 0.94,
+      anisotropy: aniso,
+    });
+    const pavingMat = createPbrStandardMaterial({
+      kind: 'pavingGrey',
+      repeatX: 48,
+      repeatY: 48,
+      normalScale: 1.5,
+      roughness: 0.92,
+      anisotropy: aniso,
+    });
+    const checkerMat = createPbrStandardMaterial({
+      kind: 'checkerPlaza',
+      repeatX: 1,
+      repeatY: 1,
+      normalScale: 1.25,
+      roughness: 0.88,
+      envMapIntensity: 1.15,
+      anisotropy: aniso,
+    });
     const kanstinLongTex = createKanstinTexture(aniso, 96);
-    const kanstinMat = new THREE.MeshStandardMaterial({ map: kanstinLongTex, roughness: 0.78 });
+    const kanstinMat = new THREE.MeshStandardMaterial({
+      map: kanstinLongTex,
+      normalMap: stonePbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: stonePbr.roughnessMap,
+      roughness: 0.86,
+    });
 
     // Front Campus Street — Jl. Universitas (Z: S(49.2)..S(56.6), East-West at very South)
     const frontRoad = new THREE.Mesh(new THREE.BoxGeometry(S(140), 0.05, S(7.4)), asphaltMat);
@@ -824,25 +894,35 @@ export class CampusEngine {
     staticGroundGroup.add(jlAlumni);
 
     // Road center dashed white stripes on Jl. Universitas & Jl. Alumni
-    const dashMat = new THREE.MeshBasicMaterial({ color: PALETTE.white });
+    const dashMat = new THREE.MeshStandardMaterial({
+      color: 0xeaece9,
+      normalMap: asphaltPbr.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.82,
+    });
     for (let rx = -54; rx <= 54; rx += 5.5) {
       if (Math.abs(rx - -9.0) < 4.5) continue;
       const dash = new THREE.Mesh(new THREE.PlaneGeometry(S(2.8), 0.34), dashMat);
       dash.rotation.x = -Math.PI / 2;
       dash.position.set(S(rx), 0.06, S(52.9));
+      dash.receiveShadow = true;
       staticGroundGroup.add(dash);
     }
     for (let rz = -54; rz <= 46; rz += 6.0) {
       const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.34, S(2.8)), dashMat);
       dash.rotation.x = -Math.PI / 2;
       dash.position.set(S(50.0), 0.06, S(rz));
+      dash.receiveShadow = true;
       staticGroundGroup.add(dash);
     }
 
     // Zebra Cross right in front of GATE AWAL (X = S(-9.0))
     const zebraMat = new THREE.MeshStandardMaterial({
       map: createZebraCrossTexture(aniso),
-      roughness: 0.85,
+      normalMap: asphaltPbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: asphaltPbr.roughnessMap,
+      roughness: 0.88,
     });
     const zebra = new THREE.Mesh(new THREE.PlaneGeometry(S(4.6), S(7.1)), zebraMat);
     zebra.rotation.x = -Math.PI / 2;
@@ -853,10 +933,13 @@ export class CampusEngine {
     // Front Black-White Kanstin curbs along Jl. Universitas (leaving only Gate Awal open)
     const curbFrontW = new THREE.Mesh(new THREE.BoxGeometry(S(43.4), 0.2, 0.5), kanstinMat);
     curbFrontW.position.set(S(-36.3), 0.1, S(49.15));
+    curbFrontW.receiveShadow = true;
     const curbFrontE = new THREE.Mesh(new THREE.BoxGeometry(S(49.6), 0.2, 0.5), kanstinMat);
     curbFrontE.position.set(S(21.2), 0.1, S(49.15));
+    curbFrontE.receiveShadow = true;
     const curbFar = new THREE.Mesh(new THREE.BoxGeometry(S(124), 0.2, 0.5), kanstinMat);
     curbFar.position.set(0, 0.1, S(56.65));
+    curbFar.receiveShadow = true;
     staticGroundGroup.add(curbFrontW, curbFrontE, curbFar);
 
     // Front Sidewalk Apron sitting cleanly between Pagar Tanaman Depan & recessed Parit
@@ -925,7 +1008,10 @@ export class CampusEngine {
       }
       const stripMat = new THREE.MeshStandardMaterial({
         map: tex,
-        roughness: 0.78,
+        normalMap: brickPbr.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: brickPbr.roughnessMap,
+        roughness: 0.86,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
@@ -950,21 +1036,29 @@ export class CampusEngine {
 
     // Sidewalk kanstin strips lining the widened Gate Entry Driveway (east side cleanly split for Plaza Keramik Gedung A mouth)
     const kanstinVertTex = createKanstinTexture(aniso, 36);
-    const kanstinVertMat = new THREE.MeshStandardMaterial({ map: kanstinVertTex, roughness: 0.78 });
+    const kanstinVertMat = new THREE.MeshStandardMaterial({
+      map: kanstinVertTex,
+      normalMap: stonePbr.normalMap,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughness: 0.82,
+    });
     const kWest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, S(16.5)), kanstinVertMat);
     kWest.position.set(S(-13.0), 0.08, S(38.2));
+    kWest.receiveShadow = true;
     const kEastNorthLen = S(39.9) - S(29.95);
     const kEastNorth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, kEastNorthLen), kanstinVertMat);
     kEastNorth.position.set(S(-5.0), 0.08, S(29.95) + kEastNorthLen / 2);
+    kEastNorth.receiveShadow = true;
     const kEastSouthLen = S(46.45) - S(44.75);
     const kEastSouth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, kEastSouthLen), kanstinVertMat);
     kEastSouth.position.set(S(-5.0), 0.08, S(44.75) + kEastSouthLen / 2);
+    kEastSouth.receiveShadow = true;
     staticGroundGroup.add(kWest, kEastNorth, kEastSouth);
 
     // Human-scale ticket intercom booth seated firmly on concrete pedestal south of left hedge
     const intercomPedestal = new THREE.Mesh(
       new THREE.BoxGeometry(0.72, 0.18, 0.64),
-      new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.85 }),
+      createPbrStandardMaterial({ kind: 'stoneSlab', color: 0xa6acb0, repeatX: 1, repeatY: 1, anisotropy: aniso }),
     );
     intercomPedestal.position.set(S(-15.4), 0.07, S(46.45));
     intercomPedestal.receiveShadow = true;
@@ -972,13 +1066,13 @@ export class CampusEngine {
 
     const intercomBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.5, 1.24, 0.46),
-      new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.48 }),
+      new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.36, metalness: 0.35 }),
     );
     intercomBox.position.set(S(-15.4), 0.78, S(46.45));
     intercomBox.castShadow = castShadow;
     const intercomScreen = new THREE.Mesh(
       new THREE.BoxGeometry(0.34, 0.26, 0.48),
-      new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.2, metalness: 0.2 }),
     );
     intercomScreen.position.set(S(-15.4), 1.08, S(46.45));
     this.scene.add(intercomPedestal, intercomBox, intercomScreen);
@@ -987,16 +1081,18 @@ export class CampusEngine {
     const outTex = createOutMarkaTexture(aniso);
     const outMarka = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 4.4),
-      new THREE.MeshBasicMaterial({ map: outTex, transparent: true, polygonOffset: true, polygonOffsetFactor: -1 }),
+      new THREE.MeshBasicMaterial({ map: outTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
     );
     outMarka.rotation.x = -Math.PI / 2;
     outMarka.position.set(S(-10.8), 0.068, S(47.2));
+    outMarka.userData.noGtao = true;
     staticGroundGroup.add(outMarka);
 
     // Inner driveway zebra crossing
     const innerZebra = new THREE.Mesh(new THREE.PlaneGeometry(S(4.2), S(2.0)), zebraMat);
     innerZebra.rotation.x = -Math.PI / 2;
     innerZebra.position.set(S(-9.0), 0.062, S(38.6));
+    innerZebra.receiveShadow = true;
     staticGroundGroup.add(innerZebra);
 
     // === PLAZA KERAMIK DEPAN & SAMPING GEDUNG A (Ubin checker abu-putih menyambung mulus tanpa jahitan ke Plaza Checker Utama — bukan aspal) ===
@@ -1050,7 +1146,7 @@ export class CampusEngine {
     staticGroundGroup.add(gedungAEastSidewalk);
 
     // 3. Crisp sidewalk curb trims framing Gedung A sidewalks against the ceramic plaza
-    const curbTrimMat = new THREE.MeshStandardMaterial({ color: 0xcfd4d8, roughness: 0.78 });
+    const curbTrimMat = createPbrStandardMaterial({ kind: 'stoneSlab', color: 0xd4d9dd, repeatX: 6, repeatY: 1, anisotropy: aniso });
     const swSouthCurb = new THREE.Mesh(
       new THREE.BoxGeometry(ss.maxX - ss.minX, 0.11, 0.28),
       curbTrimMat,
@@ -1095,8 +1191,7 @@ export class CampusEngine {
     staticGroundGroup.add(westPaving);
 
     // Interlocking pedestrian paving block access ways (NON-ASPAL, zero road markings / zebra crossings)
-    // Linking sela belakang Ditsintek <-> Jalan Utama <-> Kolam Kura-Kura <-> Bangku Batu PSI <-> Lab PSI
-    const curbBorderMat = new THREE.MeshStandardMaterial({ color: 0x99958c, roughness: 0.88 });
+    const curbBorderMat = createPbrStandardMaterial({ kind: 'stoneSlab', color: 0xa6a298, repeatX: 4, repeatY: 1, anisotropy: aniso });
     for (const way of PEDESTRIAN_ACCESS_WAYS) {
       const pw = way.maxX - way.minX;
       const pd = way.maxZ - way.minZ;
@@ -1105,7 +1200,10 @@ export class CampusEngine {
       const blockTex = createPedestrianBlockTexture(aniso, Math.max(1, pw / 2.2), Math.max(1, pd / 2.2));
       const blockMat = new THREE.MeshStandardMaterial({
         map: blockTex,
-        roughness: 0.9,
+        normalMap: pedBlockPbr.normalMap,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughnessMap: pedBlockPbr.roughnessMap,
+        roughness: 0.92,
         metalness: 0.0,
       });
       const blockMesh = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.052, pd), blockMat);
@@ -1146,7 +1244,14 @@ export class CampusEngine {
     staticGroundGroup.add(plazaNorthApron);
 
     // Stepping stone footpath (jalan setapak lempeng batu) across Taman Rumput north of Pendopo connecting to Beringin & Road 5d
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2c6c8, roughness: 0.85 });
+    const stoneMat = createPbrStandardMaterial({
+      kind: 'stoneSlab',
+      color: 0xd0d4d6,
+      repeatX: 1.4,
+      repeatY: 1.4,
+      normalScale: 1.55,
+      anisotropy: aniso,
+    });
     const steppingStones: Array<[number, number, number, number]> = [
       [30.2, 33.0, 1.35, 0.72],
       [31.0, 31.9, 1.3, 0.72],
@@ -1176,7 +1281,15 @@ export class CampusEngine {
     staticGroundGroup.add(northLot);
 
     // Subtle warm ceramic terrace apron for Kantin Ten dining area (very North, facing South onto Parkiran Mahasiswa!)
-    const terraceMat = new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.82 });
+    const terraceMat = createPbrStandardMaterial({
+      kind: 'checkerPlaza',
+      color: 0xf4ecdc,
+      repeatX: 16,
+      repeatY: 8,
+      normalScale: 0.85,
+      roughness: 0.76,
+      anisotropy: aniso,
+    });
     const kantinTerrace = new THREE.Mesh(new THREE.BoxGeometry(S(22.0), 0.056, S(10.5)), terraceMat);
     kantinTerrace.position.set(S(15.0), 0.028, S(-47.2));
     kantinTerrace.receiveShadow = true;
@@ -1197,9 +1310,9 @@ export class CampusEngine {
     this.scene.add(portalLeft, portalRight);
 
     // Flanking brick/concrete gate pillars grounded on stepped concrete plinths cleanly north of the parit
-    const gatePlinthMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.85 });
-    const gateBrickMat = new THREE.MeshStandardMaterial({ color: PALETTE.redBrick, roughness: 0.85 });
-    const gateCapMat = new THREE.MeshStandardMaterial({ color: PALETTE.charcoal, roughness: 0.72 });
+    const gatePlinthMat = createPbrStandardMaterial({ kind: 'stoneSlab', color: 0xa4aab0, repeatX: 1.5, repeatY: 1, anisotropy: aniso });
+    const gateBrickMat = createPbrStandardMaterial({ kind: 'redBrick', repeatX: 1.5, repeatY: 2.5, normalScale: 1.5, anisotropy: aniso, weatheringHeight: 0.9 });
+    const gateCapMat = createPbrStandardMaterial({ kind: 'charcoalConcrete', repeatX: 1.5, repeatY: 1, anisotropy: aniso });
     [S(-15.2), S(-2.8)].forEach((px) => {
       const gatePlinth = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.3, 1.55), gatePlinthMat);
       gatePlinth.position.set(px, 0.14, S(46.85));
@@ -1379,9 +1492,27 @@ export class CampusEngine {
       cluster.position.set(S(fx), 0, S(fz));
       cluster.scale.setScalar(0.35);
       cluster.userData.isCameraIgnored = true;
+      cluster.userData.noGtao = true;
       this.scene.add(cluster);
       this.flowers.push(cluster);
     }
+
+    // 13b. Photorealistic 3D Instanced Tropical Lawn Grass, Canopy Volumetric Sunbeams & Sunlit Dust Motes
+    this.grassFieldRig = createCampusGrassField();
+    this.grassFieldRig.setCleanlinessTint(this.grassMat.color);
+    this.scene.add(this.grassFieldRig.mesh);
+
+    this.sunbeamsRig = createVolumetricSunbeams();
+    this.sunbeamsRig.update(
+      this.skyRig.currentPreset.sunDirection,
+      this.skyRig.currentPreset.sunGlowColor,
+      this.currentTimeOfDay,
+      0,
+    );
+    this.scene.add(this.sunbeamsRig.group);
+
+    this.dustMotesRig = createSunlitDustMotes(260);
+    this.scene.add(this.dustMotesRig.points);
 
     // 14. SYSTEMIC registration of ALL static campus geometry for camera sphere-cast collision & strictly localized fading.
     // POLICY: Solid buildings & hedges NEVER fade or turn transparent/white; the camera arm pulls in smoothly instead.
@@ -1444,7 +1575,11 @@ export class CampusEngine {
 
       if (!isOverheadRoof && !isClassroomCorridorPartition) return;
 
-      const clonedMat = obj.material.clone();
+      const baseRoofMat = obj.material;
+      const clonedMat = baseRoofMat.clone();
+      if (baseRoofMat.userData?.foliageShaderOpts) {
+        applyFoliageRealismShader(clonedMat, baseRoofMat.userData.foliageShaderOpts);
+      }
       obj.material = clonedMat;
       this.cameraRoofs.push({
         mesh: obj,
@@ -1501,6 +1636,12 @@ export class CampusEngine {
           let cloned = matMap.get(baseMat);
           if (!cloned) {
             cloned = baseMat.clone();
+            if (
+              cloned instanceof THREE.MeshStandardMaterial &&
+              baseMat.userData?.foliageShaderOpts
+            ) {
+              applyFoliageRealismShader(cloned, baseMat.userData.foliageShaderOpts);
+            }
             matMap.set(baseMat, cloned);
             oMats.push(cloned);
           }
@@ -1836,16 +1977,102 @@ export class CampusEngine {
     }
   }
 
+  private rebuildOutdoorEnvironment(): void {
+    const preset = this.skyRig.currentPreset;
+    const prevRT = this.skyEnvRT;
+    this.skyEnvRT = createOutdoorSkyEnvironment(this.renderer, preset);
+    this.scene.environment = this.skyEnvRT.texture;
+    prevRT?.dispose();
+
+    SHARED_REALISM_UNIFORMS.uSunDir.value
+      .set(preset.sunDirection.x, preset.sunDirection.y, preset.sunDirection.z)
+      .normalize();
+    SHARED_REALISM_UNIFORMS.uSunColor.value.setHex(preset.sunLightColor);
+    SHARED_REALISM_UNIFORMS.uSkyColor.value.setHex(preset.midSkyColor);
+  }
+
+  public getGraphicsQuality(): GraphicsQuality {
+    return this.graphicsQuality;
+  }
+
+  public setGraphicsQuality(quality: GraphicsQuality, skipPersist = false): void {
+    this.graphicsQuality = quality;
+    if (!skipPersist) {
+      saveGraphicsQuality(quality);
+    }
+    SHARED_REALISM_UNIFORMS.uRealismLevel.value = qualityToNumericLevel(quality);
+
+    // Pixel ratio scaling per tier
+    const maxDpr =
+      quality === 'low'
+        ? 1.0
+        : this.isSoftwareGl
+          ? 1.0
+          : this.isMobile
+            ? quality === 'ultra'
+              ? 1.5
+              : 1.25
+            : quality === 'ultra'
+              ? 2.0
+              : 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    this.renderer.setPixelRatio(dpr);
+
+    // Dynamic shadow toggle + resolution scaling (Ultra enables sharp sun shadows even in software preview!)
+    const enableShadows = quality !== 'low' && !(this.isMobile && quality === 'medium');
+    this.castShadow = enableShadows;
+    this.renderer.shadowMap.enabled = enableShadows;
+    this.sunLight.castShadow = enableShadows;
+    if (enableShadows) {
+      const targetRes =
+        quality === 'ultra'
+          ? this.isSoftwareGl || this.isMobile
+            ? 2048
+            : 4096
+          : quality === 'high'
+            ? this.isSoftwareGl || this.isMobile
+              ? 1024
+              : 2048
+            : 1024;
+      if (this.shadowMapRes !== targetRes || !this.sunLight.shadow.map) {
+        this.shadowMapRes = targetRes;
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+        this.sunLight.shadow.mapSize.set(targetRes, targetRes);
+      }
+      this.sunLight.shadow.needsUpdate = true;
+    }
+
+    // 3D Instanced Grass density
+    const grassRatio =
+      quality === 'ultra' ? 1.0 : quality === 'high' ? 0.65 : quality === 'medium' ? 0.35 : 0.0;
+    this.grassFieldRig?.setDensityRatio(grassRatio);
+
+    // Atmospheric volumetric shafts & sunlit dust motes
+    const showFx = (quality === 'ultra' || quality === 'high') && this.devCamMode !== 'topdown';
+    if (this.sunbeamsRig) this.sunbeamsRig.group.visible = showFx;
+    if (this.dustMotesRig) this.dustMotesRig.points.visible = showFx && quality === 'ultra';
+
+    // Post-processing (GTAO + Bloom + Cinematic Grade)
+    this.postProcessor?.setQuality(quality);
+    const width = Math.max(this.container.clientWidth, 320);
+    const height = Math.max(this.container.clientHeight, 240);
+    this.postProcessor?.setSize(width, height, dpr);
+  }
+
   public setTimeOfDay(mood: TimeOfDay, force = false): void {
     if (!force && this.currentTimeOfDay === mood) return;
     this.currentTimeOfDay = mood;
-    applySkyLightingPreset(
+    const preset = applySkyLightingPreset(
       this.skyRig,
       mood,
       this.scene,
       this.sunLight,
       this.hemiLight,
     );
+    this.rebuildOutdoorEnvironment();
+    this.postProcessor?.syncMood(mood);
+    this.sunbeamsRig?.update(preset.sunDirection, preset.sunGlowColor, mood, this.ditchWaterTime);
   }
 
   public syncWorldTasks(
@@ -2550,6 +2777,7 @@ export class CampusEngine {
       _colorTemp.copy(_colorNormalGrass).lerp(_colorLushGrass, t);
     }
     this.grassMat.color.copy(_colorTemp);
+    this.grassFieldRig?.setCleanlinessTint(_colorTemp);
 
     const flowerScale =
       this.cleanliness >= 65
@@ -2630,7 +2858,7 @@ export class CampusEngine {
       this.updateAmbientWorld(dt * 0.25);
     }
 
-    // Advance calm drainage ditch water flow & soft drifting clouds consistently across gameplay, title/story, Free Cam & Top-Down 3D
+    // Advance calm drainage ditch water flow, pond caustics, foliage wind sway, volumetric shafts & dust motes
     if (!this.devMapOverlayOpen) {
       this.ditchWaterTime = advanceDitchWaterTime(
         this.ditchWaterTime,
@@ -2638,6 +2866,29 @@ export class CampusEngine {
         this.prefersReducedMotion,
       );
       updateSouthDitchWaterFlow(this.southDitchGroup, this.ditchWaterTime);
+      SHARED_REALISM_UNIFORMS.uTime.value = this.ditchWaterTime;
+      SHARED_REALISM_UNIFORMS.uWindStrength.value = this.prefersReducedMotion ? 0.0 : 1.0;
+
+      const preset = this.skyRig.currentPreset;
+      const showAtmosphericFX =
+        (this.graphicsQuality === 'ultra' || this.graphicsQuality === 'high') &&
+        this.devCamMode !== 'topdown';
+      if (this.sunbeamsRig) {
+        this.sunbeamsRig.group.visible = showAtmosphericFX;
+        if (showAtmosphericFX) {
+          this.sunbeamsRig.update(
+            preset.sunDirection,
+            preset.sunGlowColor,
+            this.currentTimeOfDay,
+            this.ditchWaterTime,
+          );
+        }
+      }
+      this.dustMotesRig?.update(
+        this.ditchWaterTime,
+        preset.sunDiscColor,
+        showAtmosphericFX && this.graphicsQuality === 'ultra',
+      );
     }
 
     updateNaturalSkyRig(
@@ -2649,7 +2900,12 @@ export class CampusEngine {
 
     this.updateSunShadowFrustum();
     this.updateParticles(dt);
-    this.renderer.render(this.scene, this.camera);
+
+    if (this.postProcessor?.isEnabled() && this.devCamMode !== 'topdown') {
+      this.postProcessor.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
 
     this.hudThrottleAcc += dt;
     const actionKey = this.activeAction
@@ -4191,6 +4447,7 @@ export class CampusEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.postProcessor?.setSize(width, height, this.renderer.getPixelRatio());
   };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
@@ -4355,6 +4612,11 @@ export class CampusEngine {
     window.removeEventListener('pointerup', this.handlePointerUp);
     window.removeEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+
+    this.postProcessor?.dispose();
+    this.postProcessor = null;
+    this.skyEnvRT?.dispose();
+    this.skyEnvRT = null;
 
     this.scene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {

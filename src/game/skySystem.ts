@@ -251,52 +251,53 @@ const SKY_DOME_FRAGMENT_SHADER = /* glsl */ `
       sky = mix(uHorizonColor, uHorizonColor * 0.94, clamp(-dir.y * 2.8, 0.0, 1.0));
     }
 
-    // 2. Subtle atmospheric solar scatter around the sun (warm, natural, never whiteout)
+    // 2. Physically-inspired Rayleigh + Mie atmospheric solar scatter around the sun (warm, natural, never whiteout)
     float sunDot = max(dot(dir, sunDir), 0.0);
-    float wideScatter = pow(sunDot, 5.5) * 0.11;
-    float tightHalo = pow(sunDot, 42.0) * 0.19;
-    sky += uSunGlowColor * (wideScatter + tightHalo) * smoothstep(-0.06, 0.14, dir.y);
+    float horizonBoost = pow(1.0 - h, 3.2);
+    float wideScatter = pow(sunDot, 4.5) * (0.14 + horizonBoost * 0.14);
+    float tightHalo = pow(sunDot, 36.0) * 0.24;
+    sky += uSunGlowColor * (wideScatter + tightHalo) * smoothstep(-0.08, 0.14, dir.y);
 
-    // 3. Soft luminous Sun Disc aligned identically with the DirectionalLight
+    // 3. Soft luminous HDR Sun Disc aligned identically with the DirectionalLight
     float sunDisc = smoothstep(0.9986, 0.99955, sunDot);
-    float sunCorona = smoothstep(0.9935, 0.9991, sunDot) * 0.30;
-    vec3 skyWithSun = mix(sky, uSunDiscColor, clamp(sunDisc + sunCorona * 0.52, 0.0, 1.0));
+    float sunCorona = smoothstep(0.992, 0.9991, sunDot) * 0.36;
+    vec3 skyWithSun = mix(sky, uSunDiscColor * 1.35, clamp(sunDisc + sunCorona * 0.56, 0.0, 1.0));
 
     // 4. Two lightweight natural cloud layers drifting very slowly (open sky always breathes!)
-    if (dir.y > 0.025) {
-      float horizonFade = smoothstep(0.025, 0.25, dir.y);
-      float zenithSoften = 1.0 - 0.16 * smoothstep(0.76, 1.0, dir.y);
+    if (dir.y > 0.022) {
+      float horizonFade = smoothstep(0.022, 0.24, dir.y);
+      float zenithSoften = 1.0 - 0.14 * smoothstep(0.76, 1.0, dir.y);
       vec2 baseDrift = vec2(uCloudTime * uCloudDriftSpeed, uCloudTime * uCloudDriftSpeed * 0.34);
 
       // Layer A: High wispy translucent cirrus veil (depth & natural softness)
       vec2 highUv = dir.xz / (dir.y + 0.44);
       vec2 highDrift = baseDrift * 0.52;
       float highWisps = fbmClouds(vec2(highUv.x * 0.56, highUv.y * 0.92) + highDrift + vec2(3.1, -5.4));
-      float highMask = smoothstep(0.57, 0.84, highWisps) * horizonFade * 0.22;
-      vec3 highCloudColor = mix(uCloudShadowColor, uCloudLitColor, 0.82);
+      float highMask = smoothstep(0.56, 0.84, highWisps) * horizonFade * 0.26;
+      vec3 highCloudColor = mix(uCloudShadowColor, uCloudLitColor, 0.84);
       skyWithSun = mix(skyWithSun, highCloudColor, highMask);
 
-      // Layer B: Main soft rounded white cumulus clusters (fluffy shapes, sparse ~26-34% coverage)
+      // Layer B: Main soft rounded white cumulus clusters (volumetric lit tops, cool ambient undersides)
       vec2 lowUv = dir.xz / (dir.y + 0.27);
       vec2 warp = vec2(
         noise2D(lowUv * 0.55 + baseDrift * 0.65) - 0.5,
         noise2D(lowUv * 0.55 - baseDrift * 0.45 + vec2(6.3, 2.9)) - 0.5
-      ) * 0.26;
+      ) * 0.28;
       vec2 cumulusUv = lowUv * 0.66 + warp + baseDrift;
       float macroShape = fbmClouds(cumulusUv);
-      float puffDetail = fbmClouds(lowUv * 1.42 + baseDrift * 1.12 + vec2(4.2, -2.7));
-      float combined = macroShape * 0.74 + puffDetail * 0.26;
+      float puffDetail = fbmClouds(lowUv * 1.48 + baseDrift * 1.12 + vec2(4.2, -2.7));
+      float combined = macroShape * 0.72 + puffDetail * 0.28;
 
       // Soft rounded edges without harsh clipping or full-sky blanket
-      float cumulusMask = smoothstep(0.55, 0.80, combined) * horizonFade * zenithSoften * 0.76;
+      float cumulusMask = smoothstep(0.54, 0.79, combined) * horizonFade * zenithSoften * 0.82;
 
-      // Lightweight sun-side cloud illumination: brighter sunlit edge, soft cool-blue underside
-      vec2 sunStep = normalize(sunDir.xz + vec2(0.0001)) * 0.095;
-      float litSample = noise2D(cumulusUv + sunStep);
-      float sunFacingBoost = clamp((macroShape - litSample) * 1.15 + 0.56, 0.0, 1.0);
-      float silverLining = pow(sunDot, 7.0) * 0.18 * (1.0 - cumulusMask * 0.5);
-      float lightFactor = clamp(0.38 + 0.42 * puffDetail + 0.24 * sunFacingBoost + silverLining, 0.0, 1.0);
-      vec3 cumulusColor = mix(uCloudShadowColor, uCloudLitColor, lightFactor);
+      // Sun-side directional volumetric cloud self-shadowing + crisp silver lining
+      vec2 sunStep = normalize(sunDir.xz + vec2(0.0001)) * 0.105;
+      float litSample = fbmClouds(cumulusUv + sunStep);
+      float sunFacingBoost = clamp((macroShape - litSample) * 1.45 + 0.54, 0.0, 1.0);
+      float silverLining = pow(sunDot, 6.0) * 0.28 * (1.0 - cumulusMask * 0.42);
+      float lightFactor = clamp(0.32 + 0.44 * puffDetail + 0.28 * sunFacingBoost + silverLining, 0.0, 1.0);
+      vec3 cumulusColor = mix(uCloudShadowColor * 0.92, uCloudLitColor * 1.08, lightFactor);
 
       skyWithSun = mix(skyWithSun, cumulusColor, cumulusMask);
     }
@@ -371,6 +372,7 @@ export function createNaturalSkyRig(initialMood: TimeOfDay = 'morning'): Natural
   const group = new THREE.Group();
   group.name = 'NaturalSkyRig';
   group.userData.isCameraIgnored = true;
+  group.userData.noGtao = true;
 
   const skyMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -402,6 +404,7 @@ export function createNaturalSkyRig(initialMood: TimeOfDay = 'morning'): Natural
   skyDome.renderOrder = -10;
   skyDome.frustumCulled = false;
   skyDome.userData.isCameraIgnored = true;
+  skyDome.userData.noGtao = true;
   group.add(skyDome);
 
   const godRaysMat = new THREE.ShaderMaterial({
@@ -423,6 +426,7 @@ export function createNaturalSkyRig(initialMood: TimeOfDay = 'morning'): Natural
   godRaysMesh.renderOrder = 2;
   godRaysMesh.frustumCulled = false;
   godRaysMesh.userData.isCameraIgnored = true;
+  godRaysMesh.userData.noGtao = true;
   godRaysMesh.position.set(
     preset.sunDirection.x * GOD_RAY_BILLBOARD_DISTANCE,
     preset.sunDirection.y * GOD_RAY_BILLBOARD_DISTANCE,

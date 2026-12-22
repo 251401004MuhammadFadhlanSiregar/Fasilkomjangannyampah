@@ -6,6 +6,11 @@ import type {
   TrashItemSpec,
   WipeVisualKind,
 } from './types';
+import {
+  createOrganicCanopyGeometry,
+  createPbrStandardMaterial,
+  createRealisticFoliageMaterial,
+} from './pbrMaterials';
 
 export interface CharacterRig {
   group: THREE.Group;
@@ -1237,8 +1242,22 @@ export function createCanteenTable(
   tableLabel?: string,
 ): THREE.Group {
   const group = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0xb68652, roughness: 0.78 });
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x6f4d2c, roughness: 0.85 });
+  const woodMat = createPbrStandardMaterial({
+    kind: 'warmWood',
+    color: 0xf4e3cc,
+    repeatX: 1.8,
+    repeatY: 1.2,
+    normalScale: 1.15,
+    roughness: 0.92,
+  });
+  const darkWoodMat = createPbrStandardMaterial({
+    kind: 'darkWood',
+    color: 0xdcc7ae,
+    repeatX: 1.2,
+    repeatY: 1.2,
+    normalScale: 1.1,
+    roughness: 0.95,
+  });
 
   const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 1.35), woodMat);
   top.position.y = 0.78;
@@ -1269,19 +1288,28 @@ export function createCanteenTable(
   });
 
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.05, 0.05, 2.55, 8),
-    new THREE.MeshStandardMaterial({ color: 0xd6d3c8, roughness: 0.5 }),
+    new THREE.CylinderGeometry(0.05, 0.055, 2.55, 12),
+    new THREE.MeshStandardMaterial({ color: 0xd6d3c8, roughness: 0.34, metalness: 0.65 }),
   );
   pole.position.y = 1.28;
   pole.castShadow = castShadow;
   group.add(pole);
 
   const canopy = new THREE.Mesh(
-    new THREE.ConeGeometry(1.68, 0.65, 8),
-    new THREE.MeshStandardMaterial({ color: umbrellaHex, roughness: 0.75 }),
+    new THREE.ConeGeometry(1.68, 0.65, 16),
+    createPbrStandardMaterial({
+      kind: 'stuccoWhite',
+      color: umbrellaHex,
+      repeatX: 3,
+      repeatY: 2,
+      normalScale: 0.45,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    }),
   );
   canopy.position.y = 2.56;
   canopy.castShadow = castShadow;
+  canopy.receiveShadow = true;
   canopy.userData.isCameraRoof = true;
   group.add(canopy);
 
@@ -1319,10 +1347,10 @@ export function createCanteenTable(
 
 export function createCanteenStall(castShadow: boolean): THREE.Group {
   const group = new THREE.Group();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e9, roughness: 0.84 });
-  const counterMat = new THREE.MeshStandardMaterial({ color: 0x9c6639, roughness: 0.75 });
-  const awningA = new THREE.MeshStandardMaterial({ color: 0xb4552d, roughness: 0.75 });
-  const awningB = new THREE.MeshStandardMaterial({ color: 0xfffdf5, roughness: 0.75 });
+  const wallMat = createPbrStandardMaterial({ kind: 'stuccoCream', repeatX: 3, repeatY: 1.5, weatheringHeight: 0.9 });
+  const counterMat = createPbrStandardMaterial({ kind: 'warmWood', repeatX: 3, repeatY: 1 });
+  const awningA = new THREE.MeshStandardMaterial({ color: 0xb4552d, roughness: 0.78 });
+  const awningB = new THREE.MeshStandardMaterial({ color: 0xfffdf5, roughness: 0.78 });
 
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(11, 3.6, 0.4), wallMat);
   backWall.position.set(0, 1.8, 1.3);
@@ -1368,26 +1396,52 @@ export function createCanteenStall(castShadow: boolean): THREE.Group {
 
 export function createGardenBench(castShadow: boolean): THREE.Group {
   const group = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0xa67449, roughness: 0.8 });
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x262e29, roughness: 0.7 });
+  const woodMat = createPbrStandardMaterial({
+    kind: 'warmWood',
+    color: 0xeedac0,
+    repeatX: 2.2,
+    repeatY: 1,
+    normalScale: 1.25,
+    roughness: 0.9,
+  });
+  const ironMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    color: 0x3b4440,
+    repeatX: 1,
+    repeatY: 1,
+    normalScale: 0.7,
+    roughness: 0.48,
+    metalness: 0.55,
+  });
 
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.65), woodMat);
-  seat.position.y = 0.5;
-  seat.castShadow = castShadow;
-  seat.receiveShadow = true;
-  group.add(seat);
+  for (let s = -1; s <= 1; s++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.065, 0.18), woodMat);
+    slat.position.set(0, 0.5, s * 0.21);
+    slat.castShadow = castShadow;
+    slat.receiveShadow = true;
+    group.add(slat);
+  }
 
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.5, 0.1), woodMat);
-  back.position.set(0, 0.85, -0.28);
-  back.rotation.x = -0.15;
-  back.castShadow = castShadow;
-  group.add(back);
+  for (let b = 0; b < 2; b++) {
+    const backSlat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.19, 0.06), woodMat);
+    backSlat.position.set(0, 0.76 + b * 0.23, -0.27 - b * 0.035);
+    backSlat.rotation.x = -0.15;
+    backSlat.castShadow = castShadow;
+    backSlat.receiveShadow = true;
+    group.add(backSlat);
+  }
 
   [-0.95, 0.95].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.6), ironMat);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.5, 0.58), ironMat);
     leg.position.set(lx, 0.25, 0);
     leg.castShadow = castShadow;
-    group.add(leg);
+    leg.receiveShadow = true;
+    const armrest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.52), ironMat);
+    armrest.position.set(lx, 0.7, -0.02);
+    const backBrace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), ironMat);
+    backBrace.position.set(lx, 0.78, -0.29);
+    backBrace.rotation.x = -0.15;
+    group.add(leg, armrest, backBrace);
   });
   return group;
 }
@@ -1554,23 +1608,50 @@ export function createCentralMonument(castShadow: boolean): THREE.Group {
   return group;
 }
 
+let treeSeedCounter = 0;
+
 export function createTree(
   variant: 'pine' | 'round',
   scale: number,
   contactShadowTex: THREE.CanvasTexture,
   castShadow: boolean,
 ): THREE.Group {
+  const seed = ++treeSeedCounter * 19 + (variant === 'pine' ? 7 : 3);
   const group = new THREE.Group();
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.34, 2.1, 7),
-    new THREE.MeshStandardMaterial({ color: 0x6f4e37, roughness: 0.9 }),
-  );
-  trunk.position.y = 1.05;
+
+  const barkMat = createPbrStandardMaterial({
+    kind: 'barkBanyan',
+    color: 0xd8c6b2,
+    repeatX: 2,
+    repeatY: 3,
+    normalScale: 1.85,
+    roughness: 0.96,
+  });
+
+  // Organic fluted trunk with flared root collar (embedded slightly into ground)
+  const trunkH = variant === 'pine' ? 2.55 : 2.35;
+  const trunkGeo = new THREE.CylinderGeometry(0.19, 0.38, trunkH, 10, 4);
+  const tPos = trunkGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < tPos.count; i++) {
+    const x = tPos.getX(i);
+    const y = tPos.getY(i);
+    const z = tPos.getZ(i);
+    const hNorm = (y + trunkH / 2) / trunkH;
+    const angle = Math.atan2(z, x);
+    const flare = hNorm < 0.25 ? 1.0 + (0.25 - hNorm) * 1.15 * (0.6 + 0.4 * Math.sin(angle * 4 + seed)) : 1.0;
+    const bendX = Math.sin(hNorm * 1.8 + seed) * 0.08 * hNorm;
+    const bendZ = Math.cos(hNorm * 1.5 - seed) * 0.06 * hNorm;
+    tPos.setXYZ(i, x * flare + bendX, y, z * flare + bendZ);
+  }
+  trunkGeo.computeVertexNormals();
+  const trunk = new THREE.Mesh(trunkGeo, barkMat);
+  trunk.position.y = trunkH / 2 - 0.04;
   trunk.castShadow = castShadow;
+  trunk.receiveShadow = true;
   group.add(trunk);
 
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 3.2),
+    new THREE.PlaneGeometry(3.8, 3.8),
     new THREE.MeshBasicMaterial({
       map: contactShadowTex,
       transparent: true,
@@ -1578,83 +1659,194 @@ export function createTree(
     }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.025;
+  shadow.userData.noGtao = true;
   group.add(shadow);
 
   if (variant === 'pine') {
-    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3e, roughness: 0.86 });
-    [
-      [1.75, 1.8, 2.45],
-      [1.35, 1.5, 3.55],
-      [0.9, 1.2, 4.45],
-    ].forEach(([r, h, y]) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), foliageMat);
-      cone.position.y = y;
-      cone.castShadow = castShadow;
-      group.add(cone);
+    const foliageDark = createRealisticFoliageMaterial(0x285f36, 4, {
+      swayAmp: 0.055,
+      swayFreq: 1.5,
+      sssStrength: 0.34,
+      repeat: 2.4,
+    });
+    const foliageLight = createRealisticFoliageMaterial(0x3a7a46, 4, {
+      swayAmp: 0.068,
+      swayFreq: 1.65,
+      sssStrength: 0.4,
+      repeat: 2.2,
+    });
+
+    const tiers: Array<[number, number, number, number]> = [
+      [1.72, 1.35, 2.2, 0.14],
+      [1.45, 1.25, 3.05, 0.15],
+      [1.16, 1.15, 3.85, 0.16],
+      [0.86, 1.0, 4.55, 0.16],
+      [0.52, 0.85, 5.15, 0.14],
+    ];
+    tiers.forEach(([r, h, y, roughAmp], idx) => {
+      const geo = new THREE.ConeGeometry(r, h, 14, 3);
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+        const ang = Math.atan2(pz, px);
+        const rad = Math.hypot(px, pz);
+        if (rad > 0.05) {
+          const boughWave = 1.0 + Math.sin(ang * 5.0 + idx * 1.4 + seed) * roughAmp + Math.cos(ang * 8.0 - seed) * (roughAmp * 0.45);
+          const droop = py < 0 ? -0.1 * Math.abs(Math.sin(ang * 5.0 + idx)) : 0;
+          pos.setXYZ(i, px * boughWave, py + droop, pz * boughWave);
+        }
+      }
+      geo.computeVertexNormals();
+      const tierMesh = new THREE.Mesh(geo, idx % 2 === 0 ? foliageDark : foliageLight);
+      tierMesh.position.set(Math.sin(seed + idx) * 0.05, y, Math.cos(seed + idx) * 0.05);
+      tierMesh.rotation.y = idx * 0.72 + (seed % 5) * 0.3;
+      tierMesh.castShadow = castShadow;
+      tierMesh.receiveShadow = true;
+      group.add(tierMesh);
     });
   } else {
-    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x42824b, roughness: 0.86 });
-    const main = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), foliageMat);
-    main.position.set(0, 3.05, 0);
-    main.castShadow = castShadow;
-    const side1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), foliageMat);
-    side1.position.set(0.82, 2.6, 0.35);
-    const side2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.88, 0), foliageMat);
-    side2.position.set(-0.78, 2.65, -0.3);
-    group.add(main, side1, side2);
+    for (let b = 0; b < 3; b++) {
+      const ba = (b / 3) * Math.PI * 2 + (seed % 7) * 0.45;
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.13, 1.35, 7), barkMat);
+      branch.position.set(Math.cos(ba) * 0.34, 2.3, Math.sin(ba) * 0.34);
+      branch.rotation.z = -Math.cos(ba) * 0.56;
+      branch.rotation.x = Math.sin(ba) * 0.56;
+      branch.castShadow = castShadow;
+      group.add(branch);
+    }
+
+    const foliageDeep = createRealisticFoliageMaterial(0x2f6839, 4, {
+      swayAmp: 0.065,
+      swayFreq: 1.35,
+      sssStrength: 0.36,
+      repeat: 2.3,
+    });
+    const foliageMid = createRealisticFoliageMaterial(0x417e45, 4, {
+      swayAmp: 0.075,
+      swayFreq: 1.45,
+      sssStrength: 0.42,
+      repeat: 2.1,
+    });
+    const foliageSun = createRealisticFoliageMaterial(0x55924d, 4, {
+      swayAmp: 0.085,
+      swayFreq: 1.55,
+      sssStrength: 0.48,
+      repeat: 2.0,
+    });
+
+    const crownSpecs: Array<[number, number, number, number, number, number]> = [
+      [0.0, 3.25, 0.0, 1.38, 0.88, 1],
+      [0.88, 2.72, 0.42, 0.96, 0.84, 0],
+      [-0.86, 2.8, -0.38, 0.94, 0.85, 0],
+      [0.28, 2.75, -0.85, 0.9, 0.82, 1],
+      [-0.36, 2.78, 0.84, 0.88, 0.82, 1],
+      [0.12, 3.92, -0.1, 0.92, 0.78, 2],
+    ];
+    crownSpecs.forEach(([cx, cy, cz, r, sy, matIdx], idx) => {
+      const geo = createOrganicCanopyGeometry(r, 2, seed + idx * 13, 0.19);
+      const mat = matIdx === 0 ? foliageDeep : matIdx === 1 ? foliageMid : foliageSun;
+      const puff = new THREE.Mesh(geo, mat);
+      puff.position.set(cx, cy, cz);
+      puff.scale.set(1.08, sy, 1.04);
+      puff.rotation.y = (seed + idx * 1.3) % (Math.PI * 2);
+      puff.castShadow = castShadow;
+      puff.receiveShadow = true;
+      group.add(puff);
+    });
   }
 
+  group.rotation.y = (seed * 1.618) % (Math.PI * 2);
   group.scale.setScalar(scale);
   return group;
 }
 
 export function createLampPost(castShadow: boolean): THREE.Group {
   const group = new THREE.Group();
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.85 });
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3631, roughness: 0.65 });
+  const baseMat = createPbrStandardMaterial({ kind: 'stoneSlab', color: 0xb0b5b8, repeatX: 1.5, repeatY: 1, roughness: 0.9 });
+  const poleMat = createPbrStandardMaterial({
+    kind: 'charcoalConcrete',
+    color: 0x353f3a,
+    repeatX: 1,
+    repeatY: 3,
+    normalScale: 0.65,
+    roughness: 0.42,
+    metalness: 0.62,
+  });
 
   // Grounded octagonal concrete pedestal + iron collar flange (embedded to Y=-0.02)
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.34, 8), baseMat);
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.34, 12), baseMat);
   pedestal.position.y = 0.15;
   pedestal.castShadow = castShadow;
   pedestal.receiveShadow = true;
 
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.14, 8), poleMat);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.14, 12), poleMat);
   collar.position.y = 0.36;
   collar.castShadow = castShadow;
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.4, 7), poleMat);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.1, 3.4, 12), poleMat);
   pole.position.y = 2.02;
   pole.castShadow = castShadow;
 
+  const capNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.08, 0.1, 12), poleMat);
+  capNeck.position.y = 3.64;
   const globe = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 8, 6),
+    new THREE.SphereGeometry(0.24, 16, 12),
     new THREE.MeshStandardMaterial({
-      color: 0xfff3c4,
-      emissive: 0xffd275,
-      emissiveIntensity: 0.45,
-      roughness: 0.3,
+      color: 0xfff8de,
+      emissive: 0xffd57a,
+      emissiveIntensity: 1.15,
+      roughness: 0.18,
+      metalness: 0.05,
     }),
   );
   globe.position.y = 3.84;
-  group.add(pedestal, collar, pole, globe);
+  const capTop = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.14, 12), poleMat);
+  capTop.position.y = 4.07;
+
+  group.add(pedestal, collar, pole, capNeck, globe, capTop);
   return group;
 }
 
 export function createFlowerCluster(colorHex: number): THREE.Group {
   const group = new THREE.Group();
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2f7d44, roughness: 0.85 });
-  const petalMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.65 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c6e3d, roughness: 0.78 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x387a42, roughness: 0.72, side: THREE.DoubleSide });
+  const petalMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.52, side: THREE.DoubleSide });
+  const centerMat = new THREE.MeshStandardMaterial({ color: 0xf4cf4e, roughness: 0.55 });
 
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    const r = 0.2 + (i % 2) * 0.14;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 5), stemMat);
-    stem.position.set(Math.cos(a) * r, 0.17, Math.sin(a) * r);
-    const blossom = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), petalMat);
-    blossom.position.set(Math.cos(a) * r, 0.38, Math.sin(a) * r);
-    group.add(stem, blossom);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const r = 0.16 + (i % 2) * 0.16;
+    const h = 0.28 + (i % 3) * 0.06;
+    const sx = Math.cos(a) * r;
+    const sz = Math.sin(a) * r;
+
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, h, 6), stemMat);
+    stem.position.set(sx, h * 0.5, sz);
+    stem.rotation.z = -Math.cos(a) * 0.12;
+    stem.rotation.x = Math.sin(a) * 0.12;
+
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), leafMat);
+    leaf.position.set(sx * 1.15, 0.08, sz * 1.15);
+    leaf.rotation.z = -Math.cos(a) * 0.9;
+    leaf.rotation.x = Math.sin(a) * 0.9;
+
+    const blossom = new THREE.Group();
+    blossom.position.set(sx * 1.1, h + 0.03, sz * 1.1);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 6), centerMat);
+    blossom.add(core);
+    for (let p = 0; p < 5; p++) {
+      const pa = (p / 5) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), petalMat);
+      petal.scale.set(1.25, 0.42, 0.85);
+      petal.position.set(Math.cos(pa) * 0.062, 0.008, Math.sin(pa) * 0.062);
+      petal.rotation.y = -pa;
+      blossom.add(petal);
+    }
+    group.add(stem, leaf, blossom);
   }
   return group;
 }

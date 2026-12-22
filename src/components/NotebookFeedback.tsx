@@ -117,6 +117,8 @@ export function PauseModal({
   onChangeSfxVolume,
   onToggleMute,
   onPreviewSfx,
+  graphicsQuality,
+  onChangeGraphicsQuality,
   onResume,
   onRestart,
   onReturnTitle,
@@ -145,7 +147,7 @@ export function PauseModal({
 
         <div className="mt-3.5 sm:mt-4 pt-3.5 sm:pt-4 border-t-2 border-dashed border-[#C8BC9D]">
           <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] text-[#525B54] mb-2.5 sm:mb-3">
-            Pengaturan Audio
+            Pengaturan Audio &amp; Grafis
           </p>
           <AudioSlidersSection
             musicVolume={musicVolume}
@@ -155,6 +157,8 @@ export function PauseModal({
             onChangeSfxVolume={onChangeSfxVolume}
             onToggleMute={onToggleMute}
             onPreviewSfx={onPreviewSfx}
+            graphicsQuality={graphicsQuality}
+            onChangeGraphicsQuality={onChangeGraphicsQuality}
           />
         </div>
 
